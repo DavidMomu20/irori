@@ -1,6 +1,7 @@
 //! Shared obsidian-glass primitives for Year in review stories and chrome.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -20,14 +21,17 @@ use super::hero::{
 };
 use super::text;
 use super::year::{GameYear, YearReview};
+use super::year_motion::{Entrance, Slot};
 
 const CHART_REM: f32 = 10.5;
+/// Gap between the start of one chart bar and the next as they grow.
+const BAR_STAGGER: Duration = Duration::from_millis(30);
 
 /// Core 3 summary facts (`days played`, `games`, `sessions`).
-pub(super) fn year_facts(r: &YearReview) -> [(String, SharedString); 3] {
+pub(super) fn year_facts(r: &YearReview) -> [(u64, SharedString); 3] {
     [
         (
-            r.days_played.to_string(),
+            r.days_played.into(),
             text::count_word(
                 "library.year.word.days_played_one",
                 "library.year.word.days_played_other",
@@ -35,7 +39,7 @@ pub(super) fn year_facts(r: &YearReview) -> [(String, SharedString); 3] {
             ),
         ),
         (
-            r.games.len().to_string(),
+            r.games.len() as u64,
             text::count_word(
                 "library.year.word.games_one",
                 "library.year.word.games_other",
@@ -43,7 +47,7 @@ pub(super) fn year_facts(r: &YearReview) -> [(String, SharedString); 3] {
             ),
         ),
         (
-            r.sessions.to_string(),
+            r.sessions.into(),
             text::count_word(
                 "library.year.word.sessions_one",
                 "library.year.word.sessions_other",
@@ -106,13 +110,15 @@ fn tinted_pill(icon: Option<IconName>, text: SharedString, color: Hsla) -> Div {
 pub(super) fn story_col(
     eyebrow_text: SharedString,
     headline: Option<(SharedString, f32)>,
-    primary: Hsla,
-    ink: BackdropInk,
+    (primary, ink): (Hsla, BackdropInk),
+    entrance: &Entrance,
 ) -> Div {
     v_flex()
         .gap_5()
-        .child(eyebrow(eyebrow_text, primary, ink))
-        .when_some(headline, |col, (text, size)| col.child(display(text, size)))
+        .child(entrance.slot().rise(eyebrow(eyebrow_text, primary, ink)))
+        .when_some(headline, |col, (text, size)| {
+            col.child(entrance.slot().rise(display(text, size)))
+        })
 }
 
 pub(super) fn eyebrow(text: SharedString, accent_color: Hsla, ink: BackdropInk) -> AnyElement {
@@ -125,12 +131,12 @@ pub(super) fn eyebrow(text: SharedString, accent_color: Hsla, ink: BackdropInk) 
         .into_any_element()
 }
 
-pub(super) fn display(text: impl Into<SharedString>, size: f32) -> AnyElement {
+pub(super) fn display(text: impl IntoElement, size: f32) -> AnyElement {
     div()
         .text_size(rems(size))
         .line_height(relative(1.05))
         .font_extrabold()
-        .child(text.into())
+        .child(text)
         .into_any_element()
 }
 
@@ -143,7 +149,7 @@ pub(super) fn lede(text: impl Into<SharedString>, ink: BackdropInk) -> AnyElemen
 }
 
 pub(super) fn tile(
-    value: impl Into<SharedString>,
+    value: impl IntoElement,
     caption: impl Into<SharedString>,
     ink: BackdropInk,
 ) -> AnyElement {
@@ -157,7 +163,7 @@ pub(super) fn tile(
                 .text_size(rems(2.5))
                 .line_height(relative(1.))
                 .font_extrabold()
-                .child(value.into()),
+                .child(value),
         )
         .child(sm(caption, ink.panel_muted))
         .into_any_element()
@@ -166,7 +172,7 @@ pub(super) fn tile(
 pub(super) fn record(
     icon: IconName,
     caption: SharedString,
-    value: SharedString,
+    value: impl IntoElement,
     detail: SharedString,
     accent_color: Hsla,
     ink: BackdropInk,
@@ -218,9 +224,10 @@ pub(super) fn bar_row(
     label: SharedString,
     meta: SharedString,
     fraction: f32,
-    primary: Hsla,
-    ink: BackdropInk,
+    (primary, ink): (Hsla, BackdropInk),
+    slot: Slot,
 ) -> AnyElement {
+    let track = ink.text.opacity(0.14);
     col_grow(0.375)
         .w_full()
         .child(
@@ -230,13 +237,9 @@ pub(super) fn bar_row(
             )
             .gap_3(),
         )
-        .child(progress_bar(
-            fraction,
-            0.45,
-            0.01,
-            primary,
-            ink.text.opacity(0.14),
-        ))
+        .child(slot.grow(move |p| {
+            progress_bar(fraction * p, 0.45, 0.01, primary, track).into_any_element()
+        }))
         .into_any_element()
 }
 
@@ -247,7 +250,7 @@ pub(super) fn columns(
     peak_label: Option<SharedString>,
     label: impl Fn(usize) -> Option<SharedString>,
     tooltip: impl Fn(usize, u64) -> SharedString,
-    (strong, ink): (Hsla, BackdropInk),
+    (strong, ink, slot): (Hsla, BackdropInk, Slot),
 ) -> AnyElement {
     let raw_max = values.iter().copied().max().unwrap_or(0);
     let max = raw_max.max(1);
@@ -272,18 +275,25 @@ pub(super) fn columns(
         .children(values.iter().enumerate().map(|(ix, &value)| {
             let is_peak = Some(ix) == busiest;
             let bar_el = if value > 0 {
-                div()
+                let height = (value as f32 / max as f32).max(0.03);
+                let bar = div()
                     .w_full()
-                    .h(relative((value as f32 / max as f32).max(0.03)))
                     .min_h(px(3.))
                     .rounded_t(px(4.))
-                    .bg(if is_peak { strong } else { quiet })
+                    .bg(if is_peak { strong } else { quiet });
+                slot.grow_in(
+                    ("year-bar", ix),
+                    BAR_STAGGER.saturating_mul(ix as u32),
+                    bar,
+                    move |bar, p| bar.h(relative(height * p)),
+                )
             } else {
                 div()
                     .w_full()
                     .h(px(2.))
                     .rounded_full()
                     .bg(ink.text.opacity(0.14))
+                    .into_any_element()
             };
             v_flex()
                 .id((id, ix))
@@ -451,7 +461,7 @@ pub(super) fn summary_poster(
                         .bg(ink.text.opacity(0.06))
                         .border_1()
                         .border_color(ink.text.opacity(0.10))
-                        .child(div().text_lg().font_extrabold().child(v))
+                        .child(div().text_lg().font_extrabold().child(v.to_string()))
                         .child(trunc(c).text_xs().text_color(ink.panel_muted))
                 })),
         )

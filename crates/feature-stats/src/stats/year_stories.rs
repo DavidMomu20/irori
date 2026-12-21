@@ -17,6 +17,7 @@ use irori_ui::i18n::{t, t_args};
 use super::hero::{col_grow, flex_center, game_title, pct_delta, row_mid, sm, trunc, wrap_row};
 use super::text;
 use super::year::{Daypart, Story, YearReview};
+use super::year_motion::{Entrance, Slot};
 use super::year_primitives::{
     accent, bar_row, columns, cover, cover_strip, delta_pill, display, eyebrow, glass_card,
     glass_pill, lede, percent, rank_badge, record, story_col, summary_poster, tile, year_facts,
@@ -25,6 +26,13 @@ use super::year_view::YearReviewView;
 
 const COVER_ROW: usize = 6;
 const TOP_GAMES: usize = 5;
+
+/// How a record's figure reads as it counts up.
+#[derive(Clone, Copy)]
+enum RecordValue {
+    Duration,
+    Days,
+}
 
 const WEEKDAYS: [&str; 7] = [
     "library.year.weekday.monday",
@@ -42,11 +50,26 @@ struct StoryCtx<'a> {
     snapshot: &'a LibrarySnapshot,
     primary: Hsla,
     ink: BackdropInk,
+    entrance: &'a Entrance,
 }
 
 impl<'a> StoryCtx<'a> {
     fn col(&self, eyebrow_key: &str, headline: Option<(SharedString, f32)>) -> Div {
-        story_col(t(eyebrow_key), headline, self.primary, self.ink)
+        story_col(
+            t(eyebrow_key),
+            headline,
+            (self.primary, self.ink),
+            self.entrance,
+        )
+    }
+
+    /// The next element of the story's entrance.
+    fn slot(&self) -> Slot {
+        self.entrance.slot()
+    }
+
+    fn rise(&self, element: impl IntoElement) -> AnyElement {
+        self.slot().rise(element)
     }
 
     fn titled(&self, eyebrow_key: &str, title_key: &str) -> Div {
@@ -75,11 +98,13 @@ impl YearReviewView {
         ink: BackdropInk,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let entrance = Entrance::default();
         let c = StoryCtx {
             r: review,
             snapshot,
             primary: accent(ink, cx),
             ink,
+            entrance: &entrance,
         };
         let content = match story {
             Story::Intro => self.story_intro(c),
@@ -106,9 +131,15 @@ impl YearReviewView {
             "library.year.intro.eyebrow",
             Some((c.r.year.to_string().into(), 10.)),
         )
-        .child(lede(t("library.year.intro.title"), c.ink))
-        .child(h_flex().pt_4().gap_3().items_end().children(covers))
-        .child(sm(t("library.year.intro.hint"), c.ink.muted).pt_2())
+        .child(c.rise(lede(t("library.year.intro.title"), c.ink)))
+        .child(
+            h_flex()
+                .pt_4()
+                .gap_3()
+                .items_end()
+                .children(covers.into_iter().map(|cover| c.rise(cover))),
+        )
+        .child(c.rise(sm(t("library.year.intro.hint"), c.ink.muted).pt_2()))
         .into_any_element()
     }
 
@@ -134,29 +165,28 @@ impl YearReviewView {
             )
         });
         let average = c.r.seconds / u64::from(c.r.sessions.max(1));
-        c.col(
-            "library.year.numbers.eyebrow",
-            Some((hours(c.r.seconds), 8.)),
-        )
-        .child(lede(t("library.year.numbers.played"), c.ink))
-        .children(change)
-        .child(
-            h_flex()
-                .pt_4()
-                .gap_3()
-                .flex_wrap()
-                .children(
-                    year_facts(c.r)
-                        .into_iter()
-                        .map(|(v, cap)| tile(v, cap, c.ink)),
-                )
-                .child(tile(
-                    text::duration(average),
-                    t("library.year.word.average_session"),
-                    c.ink,
-                )),
-        )
-        .into_any_element()
+        let col = c.col("library.year.numbers.eyebrow", None);
+        let total = c.slot();
+        col.child(total.rise(display(total.count(c.r.seconds, hours), 8.)))
+            .child(c.rise(lede(t("library.year.numbers.played"), c.ink)))
+            .children(change.map(|pill| c.rise(pill)))
+            .child(
+                h_flex()
+                    .pt_4()
+                    .gap_3()
+                    .flex_wrap()
+                    .children(year_facts(c.r).into_iter().map(|(n, caption)| {
+                        let slot = c.slot();
+                        let value = slot.count(n, |v| v.to_string().into());
+                        slot.rise_grow(tile(value, caption, c.ink))
+                    }))
+                    .child({
+                        let slot = c.slot();
+                        let value = slot.count(average, text::duration);
+                        slot.rise_grow(tile(value, t("library.year.word.average_session"), c.ink))
+                    }),
+            )
+            .into_any_element()
     }
 
     fn story_top_game(&self, c: StoryCtx<'_>) -> AnyElement {
@@ -192,10 +222,13 @@ impl YearReviewView {
             .w_full()
             .child(
                 col_grow(1.25)
-                    .child(eyebrow(t("library.year.top.eyebrow"), c.primary, c.ink))
-                    .child(div().line_clamp(2).child(display(c.title(&top.id), 4.5)))
-                    .child(display(hours(top.seconds), 3.))
-                    .child(wrap_row(0.5).pt_1().children(facts.into_iter().map(
+                    .child(c.rise(eyebrow(t("library.year.top.eyebrow"), c.primary, c.ink)))
+                    .child(c.rise(div().line_clamp(2).child(display(c.title(&top.id), 4.5))))
+                    .child({
+                        let slot = c.slot();
+                        slot.rise(display(slot.count(top.seconds, hours), 3.))
+                    })
+                    .child(c.rise(wrap_row(0.5).pt_1().children(facts.into_iter().map(
                         |(icon, label)| {
                             glass_pill(c.ink)
                                 .text_sm()
@@ -204,9 +237,9 @@ impl YearReviewView {
                                 .child(Icon::new(icon).xsmall().text_color(c.primary))
                                 .child(label)
                         },
-                    ))),
+                    )))),
             )
-            .children(c.cover(&top.id, 15.))
+            .children(c.cover(&top.id, 15.).map(|cover| c.rise(cover)))
             .into_any_element()
     }
 
@@ -218,18 +251,21 @@ impl YearReviewView {
                 .max(f32::EPSILON);
         let rows = c.r.games.iter().take(TOP_GAMES).enumerate().map(|(ix, g)| {
             let meta = format!("{} · {}", hours(g.seconds), percent(c.r.share(g))).into();
-            glass_card(c.ink).w_full().px_3p5().py_2p5().child(
-                row_mid(0.875)
-                    .w_full()
-                    .child(rank_badge(ix + 1, c.primary, c.ink))
-                    .children(c.cover(&g.id, 3.25))
-                    .child(bar_row(
-                        c.title(&g.id),
-                        meta,
-                        c.r.share(g) / top,
-                        c.primary,
-                        c.ink,
-                    )),
+            let slot = c.slot();
+            slot.rise_in(
+                glass_card(c.ink).w_full().px_3p5().py_2p5().child(
+                    row_mid(0.875)
+                        .w_full()
+                        .child(rank_badge(ix + 1, c.primary, c.ink))
+                        .children(c.cover(&g.id, 3.25))
+                        .child(bar_row(
+                            c.title(&g.id),
+                            meta,
+                            c.r.share(g) / top,
+                            (c.primary, c.ink),
+                            slot,
+                        )),
+                ),
             )
         });
         c.titled(
@@ -256,33 +292,35 @@ impl YearReviewView {
                 3.5,
             )
         });
-        c.col("library.year.months.eyebrow", headline)
-            .child(div().pt_3().child(columns(
-                "year-month",
-                &c.r.months,
-                None,
-                busiest.map(|m| hours(c.r.months[m])),
-                |m| month_day(m).map(text::month_short),
-                |m, s| {
-                    format!(
-                        "{} · {}",
-                        text::month(month_day(m).unwrap_or_default()),
-                        hours(s)
-                    )
-                    .into()
-                },
-                (c.primary, c.ink),
-            )))
-            .into_any_element()
+        let col = c.col("library.year.months.eyebrow", headline);
+        let chart = c.slot();
+        col.child(chart.rise(div().pt_3().child(columns(
+            "year-month",
+            &c.r.months,
+            None,
+            busiest.map(|m| hours(c.r.months[m])),
+            |m| month_day(m).map(text::month_short),
+            |m, s| {
+                format!(
+                    "{} · {}",
+                    text::month(month_day(m).unwrap_or_default()),
+                    hours(s)
+                )
+                .into()
+            },
+            (c.primary, c.ink, chart),
+        ))))
+        .into_any_element()
     }
 
     fn story_records(&self, c: StoryCtx<'_>) -> AnyElement {
-        let mut specs = Vec::new();
+        let mut specs: Vec<(IconName, SharedString, u64, RecordValue, SharedString)> = Vec::new();
         if let Some(s) = &c.r.longest_session {
             specs.push((
                 IconName::Timer,
                 t("library.year.records.session"),
-                text::duration(s.seconds),
+                s.seconds,
+                RecordValue::Duration,
                 t_args(
                     "library.year.records.session_detail",
                     &[
@@ -297,11 +335,8 @@ impl YearReviewView {
             specs.push((
                 IconName::Flame,
                 t("library.year.records.streak"),
-                text::count(
-                    "library.year.records.streak_days_one",
-                    "library.year.records.streak_days_other",
-                    run.days,
-                ),
+                run.days.into(),
+                RecordValue::Days,
                 t_args(
                     "library.year.records.streak_detail",
                     &[
@@ -315,15 +350,27 @@ impl YearReviewView {
             specs.push((
                 IconName::CalendarDays,
                 t("library.year.records.day"),
-                text::duration(seconds),
+                seconds,
+                RecordValue::Duration,
                 text::long_date(day),
             ));
         }
-        let cards = specs
-            .into_iter()
-            .map(|(icon, cap, val, detail)| record(icon, cap, val, detail, c.primary, c.ink));
-        c.titled("library.year.records.eyebrow", "library.year.records.title")
-            .child(h_flex().pt_2().gap_4().flex_wrap().children(cards))
+        let col = c.titled("library.year.records.eyebrow", "library.year.records.title");
+        let cards = specs.into_iter().map(|(icon, caption, n, kind, detail)| {
+            let slot = c.slot();
+            let value = match kind {
+                RecordValue::Duration => slot.count(n, text::duration),
+                RecordValue::Days => slot.count(n, |days| {
+                    text::count(
+                        "library.year.records.streak_days_one",
+                        "library.year.records.streak_days_other",
+                        days,
+                    )
+                }),
+            };
+            slot.rise_grow(record(icon, caption, value, detail, c.primary, c.ink))
+        });
+        col.child(h_flex().pt_2().gap_4().flex_wrap().children(cards))
             .into_any_element()
     }
 
@@ -371,39 +418,41 @@ impl YearReviewView {
                 .min_w_0()
                 .child(el)
         };
-        c.col("library.year.rhythm.eyebrow", headline)
-            .children(weekday.map(|w| lede(w, c.ink)))
-            .child(
-                h_flex()
-                    .pt_3()
-                    .gap_4()
-                    .items_stretch()
-                    .child(slot(
-                        3.,
-                        columns(
-                            "year-hour",
-                            &c.r.hours,
-                            Some((t("library.year.rhythm.hours"), peak_hour)),
-                            None,
-                            |h| (h % 6 == 0).then(|| SharedString::from(format!("{h:02}"))),
-                            |h, s| format!("{h:02}:00 · {}", hours(s)).into(),
-                            (c.primary, c.ink),
-                        ),
-                    ))
-                    .child(slot(
-                        1.,
-                        columns(
-                            "year-weekday",
-                            &c.r.weekdays,
-                            Some((t("library.year.rhythm.days"), peak_weekday)),
-                            None,
-                            |d| weekday_labels.get(d).cloned(),
-                            |d, s| format!("{} · {}", t(WEEKDAYS[d]), hours(s)).into(),
-                            (c.primary, c.ink),
-                        ),
+        let col = c
+            .col("library.year.rhythm.eyebrow", headline)
+            .children(weekday.map(|w| c.rise(lede(w, c.ink))));
+        let (hours_chart, days_chart) = (c.slot(), c.slot());
+        col.child(
+            h_flex()
+                .pt_3()
+                .gap_4()
+                .items_stretch()
+                .child(slot(
+                    3.,
+                    hours_chart.rise(columns(
+                        "year-hour",
+                        &c.r.hours,
+                        Some((t("library.year.rhythm.hours"), peak_hour)),
+                        None,
+                        |h| (h % 6 == 0).then(|| SharedString::from(format!("{h:02}"))),
+                        |h, s| format!("{h:02}:00 · {}", hours(s)).into(),
+                        (c.primary, c.ink, hours_chart),
                     )),
-            )
-            .into_any_element()
+                ))
+                .child(slot(
+                    1.,
+                    days_chart.rise(columns(
+                        "year-weekday",
+                        &c.r.weekdays,
+                        Some((t("library.year.rhythm.days"), peak_weekday)),
+                        None,
+                        |d| weekday_labels.get(d).cloned(),
+                        |d, s| format!("{} · {}", t(WEEKDAYS[d]), hours(s)).into(),
+                        (c.primary, c.ink, days_chart),
+                    )),
+                )),
+        )
+        .into_any_element()
     }
 
     fn story_comebacks(&self, c: StoryCtx<'_>) -> AnyElement {
@@ -420,11 +469,13 @@ impl YearReviewView {
                     ("date", &text::long_date(cb.back)),
                 ],
             );
-            glass_card(c.ink).w_full().px_3p5().py_2p5().child(
-                row_mid(1.).w_full().children(c.cover(&cb.id, 3.75)).child(
-                    col_grow(0.25)
-                        .child(trunc(c.title(&cb.id)).text_lg().font_semibold())
-                        .child(sm(detail, c.ink.panel_muted)),
+            c.slot().rise_in(
+                glass_card(c.ink).w_full().px_3p5().py_2p5().child(
+                    row_mid(1.).w_full().children(c.cover(&cb.id, 3.75)).child(
+                        col_grow(0.25)
+                            .child(trunc(c.title(&cb.id)).text_lg().font_semibold())
+                            .child(sm(detail, c.ink.panel_muted)),
+                    ),
                 ),
             )
         });
@@ -456,29 +507,33 @@ impl YearReviewView {
             .filter(|g| !g.3.is_empty())
             .map(|(one, other, icon, ids)| {
                 let count = ids.len();
-                glass_card(c.ink)
-                    .flex_1()
-                    .min_w(rems(16.))
-                    .p_5()
-                    .gap_3()
-                    .child(
-                        row_mid(0.75)
-                            .child(Icon::new(icon).large().text_color(c.primary))
-                            .child(display(count.to_string(), 3.75)),
-                    )
-                    .child(
-                        div()
-                            .text_base()
-                            .text_color(c.ink.panel_muted)
-                            .child(text::count_word(one, other, count as u64)),
-                    )
-                    .child(
-                        h_flex()
-                            .pt_2()
-                            .gap_2()
-                            .flex_wrap()
-                            .children(cover_strip(ids, 4.25, COVER_ROW, c.snapshot)),
-                    )
+                let slot = c.slot();
+                let counted = slot.count(count as u64, |n| n.to_string().into());
+                slot.rise_in(
+                    glass_card(c.ink)
+                        .flex_1()
+                        .min_w(rems(16.))
+                        .p_5()
+                        .gap_3()
+                        .child(
+                            row_mid(0.75)
+                                .child(Icon::new(icon).large().text_color(c.primary))
+                                .child(display(counted, 3.75)),
+                        )
+                        .child(
+                            div()
+                                .text_base()
+                                .text_color(c.ink.panel_muted)
+                                .child(text::count_word(one, other, count as u64)),
+                        )
+                        .child(
+                            h_flex()
+                                .pt_2()
+                                .gap_2()
+                                .flex_wrap()
+                                .children(cover_strip(ids, 4.25, COVER_ROW, c.snapshot)),
+                        ),
+                )
             });
         c.titled("library.year.new.eyebrow", "library.year.new.title")
             .child(
@@ -494,13 +549,15 @@ impl YearReviewView {
 
     fn story_stores(&self, c: StoryCtx<'_>) -> AnyElement {
         let top = c.r.stores.first().map_or(1, |(_, s)| *s).max(1);
+        let col = c.titled("library.year.stores.eyebrow", "library.year.stores.title");
+        let card = c.slot();
         let rows = c.r.stores.iter().map(|&(runner, s)| {
             bar_row(
                 runner.store_name().into(),
                 hours(s),
                 s as f32 / top as f32,
-                c.primary,
-                c.ink,
+                (c.primary, c.ink),
+                c.slot(),
             )
         });
         let systems = c.r.systems.iter().map(|(id, s)| {
@@ -510,17 +567,19 @@ impl YearReviewView {
                 .child(div().font_semibold().child(name))
                 .child(div().text_color(c.ink.panel_muted).child(hours(*s)))
         });
-        c.titled("library.year.stores.eyebrow", "library.year.stores.title")
-            .child(
+        col.child(
+            card.rise_in(
                 glass_card(c.ink)
                     .w_full()
                     .max_w(rems(44.))
                     .p_5()
                     .gap_4()
                     .children(rows),
-            )
-            .when(!c.r.systems.is_empty(), |d| {
-                d.child(
+            ),
+        )
+        .when(!c.r.systems.is_empty(), |d| {
+            d.child(
+                c.slot().rise_in(
                     v_flex()
                         .gap_2()
                         .child(
@@ -530,9 +589,10 @@ impl YearReviewView {
                                 .child(t("library.year.stores.systems")),
                         )
                         .child(h_flex().gap_2().flex_wrap().children(systems)),
-                )
-            })
-            .into_any_element()
+                ),
+            )
+        })
+        .into_any_element()
     }
 
     fn story_summary(&self, c: StoryCtx<'_>, cx: &mut Context<Self>) -> AnyElement {
@@ -572,18 +632,20 @@ impl YearReviewView {
                 c.col("library.year.summary.eyebrow", Some((title, 4.)))
                     .flex_1()
                     .min_w(rems(18.))
-                    .child(lede(t("library.year.summary.description"), c.ink))
+                    .child(c.rise(lede(t("library.year.summary.description"), c.ink)))
                     .child(
-                        // Clicks on the buttons stay off the zones behind.
-                        wrap_row(0.625)
-                            .id("year-summary-actions")
-                            .occlude()
-                            .pt_2()
-                            .child(save_btn)
-                            .child(again_btn),
+                        c.slot().rise_in(
+                            // Clicks on the buttons stay off the zones behind.
+                            wrap_row(0.625)
+                                .id("year-summary-actions")
+                                .occlude()
+                                .pt_2()
+                                .child(save_btn)
+                                .child(again_btn),
+                        ),
                     ),
             )
-            .child(summary_poster(c.r, c.snapshot, c.primary, c.ink))
+            .child(c.rise(summary_poster(c.r, c.snapshot, c.primary, c.ink)))
             .into_any_element()
     }
 }

@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use chrono::{Local, NaiveDateTime};
 use gpui_kit::assets::IconName;
@@ -14,9 +15,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, Hsla, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, px, relative, rems,
+    Animation, AnimationExt as _, AnyElement, App, Context, Entity, FocusHandle, Hsla,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, relative, rems,
 };
 use irori_core::GameId;
 use irori_services::{LibrarySnapshot, UserData};
@@ -35,7 +36,8 @@ use super::year_primitives::{accent, glass_pill, percent, year_facts};
 
 pub const YEAR_REVIEW_CONTEXT: &str = "YearReview";
 const CARD_GAMES: usize = 5;
-const RISE_PX: f32 = 18.;
+/// How long one story's backdrop takes to fade over the previous one.
+const BACKDROP_FADE: Duration = Duration::from_millis(500);
 
 struct Loaded {
     sessions: Arc<Vec<Timed>>,
@@ -52,6 +54,10 @@ pub struct YearReviewView {
     index: usize,
     pub(super) saving: bool,
     images: Entity<LruImageCache>,
+    /// Hero art behind the story on screen, and behind the one before it,
+    /// which stays under the new backdrop while that fades in.
+    backdrop: Option<String>,
+    backdrop_before: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -70,6 +76,8 @@ impl YearReviewView {
             index: 0,
             saving: false,
             images: LruImageCache::new(32, cx),
+            backdrop: None,
+            backdrop_before: None,
             _subscriptions: vec![cx.observe(&store, |_, _, cx| cx.notify())],
         };
         view.load(cx);
@@ -359,7 +367,7 @@ fn card_input(review: &YearReview, window: &mut Window, cx: &mut App) -> CardInp
         .map(|a| a.backdrop.to_path_buf());
     let mut facts: Vec<(String, String)> = year_facts(review)
         .into_iter()
-        .map(|(v, c)| (v, c.to_string()))
+        .map(|(v, c)| (v.to_string(), c.to_string()))
         .collect();
     if let Some(run) = review.longest_streak.filter(|r| r.days > 1) {
         facts.push((
@@ -423,11 +431,16 @@ impl Render for YearReviewView {
             (None, _, _) => centered(Spinner::new().large()),
             (Some(_), Some(review), Some(story)) => {
                 let content = self.render_story(story, &review, &snapshot, ink, cx);
-                irori_ui::motion::rise_in(
-                    SharedString::from(format!("year-story-{}-{}", review.year, self.index)),
-                    div().size_full().child(content),
-                    RISE_PX,
-                )
+                // A story's own id scopes the ids of its entrance, so each
+                // story (and a story seen again) plays it from the start.
+                div()
+                    .id(SharedString::from(format!(
+                        "year-story-{}-{}",
+                        review.year, self.index
+                    )))
+                    .size_full()
+                    .child(content)
+                    .into_any_element()
             }
             _ => {
                 let mut close_btn =
@@ -473,7 +486,7 @@ impl Render for YearReviewView {
             .overflow_hidden()
             .bg(cx.theme().background)
             .text_color(ink.text)
-            .child(ArtBackdrop::new(art).image_cache(&self.images))
+            .children(self.render_backdrop(art))
             .when(!self.stories.is_empty(), |d| {
                 d.child(zone("year-zone-back", true, 0.3, -1, cx))
                     .child(zone("year-zone-next", false, 0.7, 1, cx))
@@ -490,11 +503,35 @@ impl Render for YearReviewView {
 }
 
 impl YearReviewView {
+    /// The story's backdrop, fading in over the previous story's.
+    fn render_backdrop(&mut self, art: Option<String>) -> Vec<AnyElement> {
+        if art != self.backdrop {
+            self.backdrop_before = std::mem::replace(&mut self.backdrop, art);
+        }
+        let layer =
+            |url: Option<String>| abs_fill().child(ArtBackdrop::new(url).image_cache(&self.images));
+        let key = SharedString::from(format!(
+            "year-backdrop-{}",
+            self.backdrop.as_deref().unwrap_or_default()
+        ));
+        let current = layer(self.backdrop.clone()).with_animation(
+            key,
+            Animation::new(BACKDROP_FADE).with_easing(gpui_kit::ease_out_quint()),
+            |el, t| el.opacity(t),
+        );
+        self.backdrop_before
+            .clone()
+            .map(|before| layer(Some(before)).into_any_element())
+            .into_iter()
+            .chain([current.into_any_element()])
+            .collect()
+    }
+
     fn render_top(&self, ink: BackdropInk, cx: &mut Context<Self>) -> AnyElement {
         let glow = accent(ink, cx);
         let segments: Vec<_> = (0..self.stories.len())
             .map(|ix| {
-                div()
+                let segment = div()
                     .id(("year-segment", ix))
                     .flex_1()
                     .h(px(4.))
@@ -508,7 +545,19 @@ impl YearReviewView {
                     .when(ix == self.index, |d| {
                         d.shadow(glow_shadow(glow.opacity(0.55), 8.))
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to(ix, cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.go_to(ix, cx)));
+                if ix == self.index {
+                    // The segment of the story on screen lights up as it opens.
+                    segment
+                        .with_animation(
+                            ("year-segment-fill", ix),
+                            Animation::new(BACKDROP_FADE).with_easing(gpui_kit::ease_out_quint()),
+                            move |d, t| d.bg(glow.opacity(0.35 + 0.65 * t)),
+                        )
+                        .into_any_element()
+                } else {
+                    segment.into_any_element()
+                }
             })
             .collect();
         let year = self.year().map(|y| y.to_string()).unwrap_or_default();
