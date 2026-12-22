@@ -848,7 +848,6 @@
   "library.year.months.busiest": "{month} foi seu maior mês, com {hours}",
   "library.year.records.eyebrow": "Recordes",
   "library.year.records.title": "Seus recordes pessoais",
-  "library.year.records.session": "Sessão mais longa",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Maior sequência",
   "library.year.records.streak_days_one": "{count} dia",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Coruja noturna",
   "library.year.rhythm.weekday": "Seu dia favorito para jogar: {weekday}",
   "library.year.rhythm.hours": "Hora do dia",
-  "library.year.rhythm.days": "Dia da semana",
   "library.year.weekday.monday": "segunda-feira",
   "library.year.weekday.tuesday": "terça-feira",
   "library.year.weekday.wednesday": "quarta-feira",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Carregando apps da Microsoft Store…",
   "library.sideload.ms_store.no_match": "Nenhum app instalado da Microsoft Store corresponde à busca.",
   "library.sideload.ms_store.search": "Buscar apps da Microsoft Store…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "Isso é {count} filme seguido",
+  "library.year.numbers.films_other": "Isso são {count} filmes seguidos",
+  "library.year.numbers.orbits_one": "Enquanto isso, a Estação Espacial deu {count} volta na Terra",
+  "library.year.numbers.orbits_other": "Enquanto isso, a Estação Espacial deu {count} voltas na Terra",
+  "library.year.marathon.eyebrow": "Sua maratona",
+  "library.year.marathon.versus_average": "{count} vezes sua sessão média ({average})",
+  "library.year.marathon.list": "Sessões mais longas",
+  "library.year.break.eyebrow": "Sua pausa mais longa",
+  "library.year.break.range": "Sem jogar de {from} a {to}",
+  "library.year.break.back": "Você voltou com {title} em {date}"
 }

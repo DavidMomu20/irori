@@ -848,7 +848,6 @@
   "library.year.months.busiest": "가장 많이 플레이한 달은 {month}, {hours}",
   "library.year.records.eyebrow": "기록",
   "library.year.records.title": "나의 최고 기록",
-  "library.year.records.session": "최장 세션",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "최장 연속 기록",
   "library.year.records.streak_days_one": "{count}일",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "올빼미형 게이머",
   "library.year.rhythm.weekday": "가장 즐겨 플레이한 요일: {weekday}",
   "library.year.rhythm.hours": "시간대",
-  "library.year.rhythm.days": "요일",
   "library.year.weekday.monday": "월요일",
   "library.year.weekday.tuesday": "화요일",
   "library.year.weekday.wednesday": "수요일",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Microsoft Store 앱 불러오는 중…",
   "library.sideload.ms_store.no_match": "검색과 일치하는 설치된 Microsoft Store 앱이 없습니다.",
   "library.sideload.ms_store.search": "Microsoft Store 앱 검색…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "영화 {count}편을 연달아 본 시간이에요",
+  "library.year.numbers.films_other": "영화 {count}편을 연달아 본 시간이에요",
+  "library.year.numbers.orbits_one": "그동안 우주정거장은 지구를 {count}바퀴 돌았어요",
+  "library.year.numbers.orbits_other": "그동안 우주정거장은 지구를 {count}바퀴 돌았어요",
+  "library.year.marathon.eyebrow": "나의 마라톤",
+  "library.year.marathon.versus_average": "평균 세션({average})의 {count}배",
+  "library.year.marathon.list": "가장 긴 세션",
+  "library.year.break.eyebrow": "가장 긴 휴식",
+  "library.year.break.range": "{from}부터 {to}까지 플레이 없음",
+  "library.year.break.back": "{date}에 {title}(으)로 복귀"
 }

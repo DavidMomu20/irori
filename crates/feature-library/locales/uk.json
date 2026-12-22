@@ -848,7 +848,6 @@
   "library.year.months.busiest": "Найнасиченіший місяць — {month}: {hours}",
   "library.year.records.eyebrow": "Рекорди",
   "library.year.records.title": "Ваші особисті рекорди",
-  "library.year.records.session": "Найдовший сеанс",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Найдовша серія",
   "library.year.records.streak_days_one": "{count} день",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Сова",
   "library.year.rhythm.weekday": "Улюблений день для гри: {weekday}",
   "library.year.rhythm.hours": "Час доби",
-  "library.year.rhythm.days": "День тижня",
   "library.year.weekday.monday": "понеділок",
   "library.year.weekday.tuesday": "вівторок",
   "library.year.weekday.wednesday": "середа",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Завантаження застосунків Microsoft Store…",
   "library.sideload.ms_store.no_match": "Жоден встановлений застосунок Microsoft Store не відповідає запиту.",
   "library.sideload.ms_store.search": "Пошук застосунків Microsoft Store…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "Це {count} фільм поспіль",
+  "library.year.numbers.films_other": "Це {count} фільмів поспіль",
+  "library.year.numbers.orbits_one": "За цей час космічна станція облетіла Землю {count} раз",
+  "library.year.numbers.orbits_other": "За цей час космічна станція облетіла Землю {count} разів",
+  "library.year.marathon.eyebrow": "Ваш марафон",
+  "library.year.marathon.versus_average": "У {count} рази довше за вашу середню сесію ({average})",
+  "library.year.marathon.list": "Найдовші сесії",
+  "library.year.break.eyebrow": "Найдовша перерва",
+  "library.year.break.range": "Без ігор з {from} по {to}",
+  "library.year.break.back": "Ви повернулися з {title}, {date}"
 }

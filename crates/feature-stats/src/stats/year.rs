@@ -2,15 +2,15 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{Datelike as _, Duration, NaiveDate, NaiveDateTime, Timelike as _};
+use chrono::{Datelike as _, NaiveDate, NaiveDateTime};
 use irori_core::{GameId, Runner};
 use irori_services::{PlayStatus, Session, UserData};
 
 use super::model::{PLAYED_DAY_SECONDS, change_percent, game_id, rfc3339_day};
+use super::year_habits::{self, Break, WeekClock};
 
 pub const COMEBACK_DAYS: i64 = 60;
 const MAX_COMEBACKS: usize = 3;
-const MAX_SPREAD_SECONDS: u64 = 3 * 24 * 3600;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timed {
@@ -105,7 +105,11 @@ pub struct YearReview {
     pub months: [u64; 12],
     pub hours: [u64; 24],
     pub weekdays: [u64; 7],
-    pub longest_session: Option<Timed>,
+    /// Seconds per weekday and hour, the grid behind `hours` and `weekdays`.
+    pub clock: WeekClock,
+    /// The year's longest sessions, longest first.
+    pub marathons: Vec<Timed>,
+    pub longest_break: Option<Break>,
     pub longest_streak: Option<Run>,
     pub busiest_day: Option<(NaiveDate, u64)>,
     pub comebacks: Vec<Comeback>,
@@ -185,22 +189,6 @@ fn busiest(values: &[u64]) -> Option<usize> {
     values.iter().position(|v| *v == max)
 }
 
-fn spread(mut at: NaiveDateTime, seconds: u64, hours: &mut [u64; 24], weekdays: &mut [u64; 7]) {
-    let mut left = seconds.min(MAX_SPREAD_SECONDS);
-    while left > 0 {
-        let chunk = left.min(3600 - u64::from(at.minute() * 60 + at.second()));
-        hours[at.hour() as usize] += chunk;
-        weekdays[at.weekday().num_days_from_monday() as usize] += chunk;
-        left -= chunk;
-        at += Duration::seconds(chunk as i64);
-    }
-    let rest = seconds.saturating_sub(MAX_SPREAD_SECONDS);
-    if rest > 0 {
-        hours[at.hour() as usize] += rest;
-        weekdays[at.weekday().num_days_from_monday() as usize] += rest;
-    }
-}
-
 fn longest_run(days: &BTreeSet<NaiveDate>) -> Option<Run> {
     let (mut best, mut cur, mut prev): (Option<Run>, Option<Run>, Option<NaiveDate>) =
         (None, None, None);
@@ -238,25 +226,22 @@ pub fn compute(
             .sum::<u64>(),
     )
     .filter(|s| *s > 0);
-    let (mut months, mut hours, mut weekdays) = ([0u64; 12], [0u64; 24], [0u64; 7]);
+    let mut months = [0u64; 12];
+    let mut clock = WeekClock::default();
     let mut by_day: BTreeMap<NaiveDate, u64> = BTreeMap::new();
     let mut by_game: HashMap<GameId, (u64, u32, BTreeSet<NaiveDate>)> = HashMap::new();
     let mut stores_map: HashMap<Runner, u64> = HashMap::new();
     let mut systems_map: HashMap<String, u64> = HashMap::new();
-    let mut longest_session: Option<&Timed> = None;
     for s in &in_year {
         let day = s.start.date();
         months[s.start.month0() as usize] += s.seconds;
-        spread(s.start, s.seconds, &mut hours, &mut weekdays);
+        year_habits::spread(s.start, s.seconds, &mut clock);
         *by_day.entry(day).or_default() += s.seconds;
         let g = by_game.entry(s.game.clone()).or_default();
         g.0 += s.seconds;
         g.1 += 1;
         g.2.insert(day);
         *stores_map.entry(s.game.runner).or_default() += s.seconds;
-        if longest_session.is_none_or(|l| s.seconds > l.seconds) {
-            longest_session = Some(s);
-        }
     }
     for (id, (seconds, _, _)) in &by_game {
         if let Some(sys) = system_of(id) {
@@ -351,6 +336,8 @@ pub fn compute(
         b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))
     });
 
+    let (hours, weekdays) = year_habits::clock_totals(&clock);
+    let longest_break = year_habits::longest_break(&in_year, &by_day);
     YearReview {
         year,
         seconds: in_year.iter().map(|s| s.seconds).sum(),
@@ -361,7 +348,9 @@ pub fn compute(
         months,
         hours,
         weekdays,
-        longest_session: longest_session.cloned(),
+        clock,
+        marathons: year_habits::marathons(&in_year),
+        longest_break,
         longest_streak: longest_run(&played_days),
         busiest_day,
         comebacks,
@@ -379,8 +368,10 @@ pub enum Story {
     TopGame,
     TopGames,
     Months,
+    Marathon,
     Records,
     Rhythm,
+    Break,
     Comebacks,
     NewAndBeaten,
     Stores,
@@ -400,8 +391,16 @@ pub fn stories(r: &YearReview) -> Vec<Story> {
             Story::Months,
             r.months.iter().filter(|m| **m > 0).count() > 1,
         ),
-        (Story::Records, r.longest_session.is_some()),
+        (
+            Story::Marathon,
+            r.sessions >= year_habits::MIN_MARATHON_SESSIONS && !r.marathons.is_empty(),
+        ),
+        (
+            Story::Records,
+            r.longest_streak.is_some_and(|run| run.days > 1) || r.busiest_day.is_some(),
+        ),
         (Story::Rhythm, r.daypart().is_some()),
+        (Story::Break, r.longest_break.is_some()),
         (Story::Comebacks, !r.comebacks.is_empty()),
         (
             Story::NewAndBeaten,
@@ -418,6 +417,7 @@ pub fn stories(r: &YearReview) -> Vec<Story> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Duration;
     use irori_core::game::PlaytimeRecord;
     use irori_services::PlayStatusRecord;
 
@@ -521,9 +521,12 @@ mod tests {
     fn longest_session_streak_and_day() {
         let r = compute(&history(), 2026, &UserData::default(), system);
         assert_eq!(
-            r.longest_session,
-            Some(play("legendary:Fowl", "2026-06-20 23:30", 240))
+            r.marathons.first(),
+            Some(&play("legendary:Fowl", "2026-06-20 23:30", 240))
         );
+        assert_eq!(r.marathons.len(), 5);
+        let gap = r.longest_break.as_ref().map(|b| (b.last, b.back, b.days));
+        assert_eq!(gap, Some((day("2026-06-21"), day("2026-11-02"), 133)));
         assert_eq!(
             r.longest_streak,
             Some(Run {
@@ -552,14 +555,9 @@ mod tests {
 
     #[test]
     fn runaway_sessions_do_not_spread_forever() {
-        let mut hours = [0; 24];
-        let mut weekdays = [0; 7];
-        spread(
-            at("2026-01-01 00:00"),
-            u64::MAX / 2,
-            &mut hours,
-            &mut weekdays,
-        );
+        let mut clock = WeekClock::default();
+        year_habits::spread(at("2026-01-01 00:00"), u64::MAX / 2, &mut clock);
+        let (hours, _) = year_habits::clock_totals(&clock);
         assert_eq!(hours.iter().sum::<u64>(), u64::MAX / 2);
     }
 
@@ -629,7 +627,7 @@ mod tests {
     fn an_empty_year_has_nothing_to_tell() {
         let r = compute(&history(), 2024, &UserData::default(), system);
         assert!(r.is_empty());
-        assert!(r.games.is_empty() && r.longest_session.is_none());
+        assert!(r.games.is_empty() && r.marathons.is_empty());
         assert_eq!(r.daypart(), None);
         assert_eq!(r.busiest_month(), None);
     }
@@ -645,8 +643,10 @@ mod tests {
                 Story::TopGame,
                 Story::TopGames,
                 Story::Months,
+                Story::Marathon,
                 Story::Records,
                 Story::Rhythm,
+                Story::Break,
                 Story::Comebacks,
                 Story::NewAndBeaten,
                 Story::Stores,

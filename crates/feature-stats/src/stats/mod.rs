@@ -25,6 +25,8 @@ mod sheet_view;
 mod text;
 pub(crate) mod year;
 mod year_card;
+mod year_habits;
+mod year_habits_view;
 mod year_motion;
 mod year_primitives;
 mod year_stories;

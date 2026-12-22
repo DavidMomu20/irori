@@ -328,19 +328,24 @@ pub(super) fn columns(
         .p_5()
         .gap_3()
         .when_some(header, |card, (title, badge)| {
-            card.child(between(
-                trunc(title).text_sm().font_semibold(),
-                h_flex().children(badge.map(|b| {
-                    tinted_pill(None, b, strong)
-                        .px_2p5()
-                        .py_0p5()
-                        .text_xs()
-                        .font_bold()
-                })),
-            ))
+            card.child(chart_header(title, badge, strong))
         })
         .child(bars)
         .into_any_element()
+}
+
+/// A chart card's title, with its peak called out on the right.
+pub(super) fn chart_header(title: SharedString, badge: Option<SharedString>, strong: Hsla) -> Div {
+    between(
+        trunc(title).text_sm().font_semibold(),
+        h_flex().children(badge.map(|b| {
+            tinted_pill(None, b, strong)
+                .px_2p5()
+                .py_0p5()
+                .text_xs()
+                .font_bold()
+        })),
+    )
 }
 
 pub(super) fn delta_pill(icon: IconName, text: SharedString, color: Hsla) -> AnyElement {

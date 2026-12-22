@@ -848,7 +848,6 @@
   "library.year.months.busiest": "{month} was your biggest month, with {hours}",
   "library.year.records.eyebrow": "Records",
   "library.year.records.title": "Your personal bests",
-  "library.year.records.session": "Longest session",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Longest streak",
   "library.year.records.streak_days_one": "{count} day",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "A night owl",
   "library.year.rhythm.weekday": "Your favorite day to play: {weekday}",
   "library.year.rhythm.hours": "Time of day",
-  "library.year.rhythm.days": "Day of the week",
   "library.year.weekday.monday": "Monday",
   "library.year.weekday.tuesday": "Tuesday",
   "library.year.weekday.wednesday": "Wednesday",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Loading Microsoft Store apps…",
   "library.sideload.ms_store.no_match": "No installed Microsoft Store app matches your search.",
   "library.sideload.ms_store.search": "Search Microsoft Store apps…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "That's {count} film back to back",
+  "library.year.numbers.films_other": "That's {count} films back to back",
+  "library.year.numbers.orbits_one": "Meanwhile, the Space Station circled the Earth {count} time",
+  "library.year.numbers.orbits_other": "Meanwhile, the Space Station circled the Earth {count} times",
+  "library.year.marathon.eyebrow": "Your marathon",
+  "library.year.marathon.versus_average": "{count} times your average session ({average})",
+  "library.year.marathon.list": "Longest sessions",
+  "library.year.break.eyebrow": "Your longest break",
+  "library.year.break.range": "No games from {from} to {to}",
+  "library.year.break.back": "You came back with {title} on {date}"
 }

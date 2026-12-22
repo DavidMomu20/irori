@@ -848,7 +848,6 @@
   "library.year.months.busiest": "{month} was je grootste maand, met {hours}",
   "library.year.records.eyebrow": "Records",
   "library.year.records.title": "Je persoonlijke records",
-  "library.year.records.session": "Langste sessie",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Langste reeks",
   "library.year.records.streak_days_one": "{count} dag",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Een nachtuil",
   "library.year.rhythm.weekday": "Je favoriete speeldag: {weekday}",
   "library.year.rhythm.hours": "Tijd van de dag",
-  "library.year.rhythm.days": "Dag van de week",
   "library.year.weekday.monday": "maandag",
   "library.year.weekday.tuesday": "dinsdag",
   "library.year.weekday.wednesday": "woensdag",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Microsoft Store-apps laden…",
   "library.sideload.ms_store.no_match": "Geen geïnstalleerde Microsoft Store-app komt overeen met je zoekopdracht.",
   "library.sideload.ms_store.search": "Microsoft Store-apps zoeken…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "Dat is {count} film achter elkaar",
+  "library.year.numbers.films_other": "Dat zijn {count} films achter elkaar",
+  "library.year.numbers.orbits_one": "Ondertussen draaide het ruimtestation {count} keer om de aarde",
+  "library.year.numbers.orbits_other": "Ondertussen draaide het ruimtestation {count} keer om de aarde",
+  "library.year.marathon.eyebrow": "Je marathon",
+  "library.year.marathon.versus_average": "{count} keer je gemiddelde sessie ({average})",
+  "library.year.marathon.list": "Langste sessies",
+  "library.year.break.eyebrow": "Je langste pauze",
+  "library.year.break.range": "Niet gespeeld van {from} tot {to}",
+  "library.year.break.back": "Je kwam terug met {title} op {date}"
 }

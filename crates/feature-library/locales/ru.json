@@ -848,7 +848,6 @@
   "library.year.months.busiest": "Самый насыщенный месяц — {month}: {hours}",
   "library.year.records.eyebrow": "Рекорды",
   "library.year.records.title": "Ваши личные рекорды",
-  "library.year.records.session": "Самый долгий сеанс",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Самая длинная серия",
   "library.year.records.streak_days_one": "{count} день",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Сова",
   "library.year.rhythm.weekday": "Любимый день для игры: {weekday}",
   "library.year.rhythm.hours": "Время суток",
-  "library.year.rhythm.days": "День недели",
   "library.year.weekday.monday": "понедельник",
   "library.year.weekday.tuesday": "вторник",
   "library.year.weekday.wednesday": "среда",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Загрузка приложений Microsoft Store…",
   "library.sideload.ms_store.no_match": "Нет установленных приложений Microsoft Store по вашему запросу.",
   "library.sideload.ms_store.search": "Поиск приложений Microsoft Store…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "Это {count} фильм подряд",
+  "library.year.numbers.films_other": "Это {count} фильмов подряд",
+  "library.year.numbers.orbits_one": "За это время космическая станция облетела Землю {count} раз",
+  "library.year.numbers.orbits_other": "За это время космическая станция облетела Землю {count} раз",
+  "library.year.marathon.eyebrow": "Ваш марафон",
+  "library.year.marathon.versus_average": "В {count} раза дольше вашей средней сессии ({average})",
+  "library.year.marathon.list": "Самые долгие сессии",
+  "library.year.break.eyebrow": "Самый долгий перерыв",
+  "library.year.break.range": "Без игр с {from} по {to}",
+  "library.year.break.back": "Вы вернулись с {title}, {date}"
 }

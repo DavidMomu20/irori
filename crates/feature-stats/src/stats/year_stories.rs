@@ -6,7 +6,7 @@ use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, div, relative, rems,
+    SharedString, Styled as _, div, rems,
 };
 use irori_core::GameId;
 use irori_services::LibrarySnapshot;
@@ -17,6 +17,7 @@ use irori_ui::i18n::{t, t_args};
 use super::hero::{col_grow, flex_center, game_title, pct_delta, row_mid, sm, trunc, wrap_row};
 use super::text;
 use super::year::{Daypart, Story, YearReview};
+use super::year_habits_view::{equivalences, weekday_short_labels};
 use super::year_motion::{Entrance, Slot};
 use super::year_primitives::{
     accent, bar_row, columns, cover, cover_strip, delta_pill, display, eyebrow, glass_card,
@@ -34,7 +35,7 @@ enum RecordValue {
     Days,
 }
 
-const WEEKDAYS: [&str; 7] = [
+pub(super) const WEEKDAYS: [&str; 7] = [
     "library.year.weekday.monday",
     "library.year.weekday.tuesday",
     "library.year.weekday.wednesday",
@@ -45,16 +46,16 @@ const WEEKDAYS: [&str; 7] = [
 ];
 
 #[derive(Clone, Copy)]
-struct StoryCtx<'a> {
-    r: &'a YearReview,
-    snapshot: &'a LibrarySnapshot,
-    primary: Hsla,
-    ink: BackdropInk,
-    entrance: &'a Entrance,
+pub(super) struct StoryCtx<'a> {
+    pub(super) r: &'a YearReview,
+    pub(super) snapshot: &'a LibrarySnapshot,
+    pub(super) primary: Hsla,
+    pub(super) ink: BackdropInk,
+    pub(super) entrance: &'a Entrance,
 }
 
 impl<'a> StoryCtx<'a> {
-    fn col(&self, eyebrow_key: &str, headline: Option<(SharedString, f32)>) -> Div {
+    pub(super) fn col(&self, eyebrow_key: &str, headline: Option<(SharedString, f32)>) -> Div {
         story_col(
             t(eyebrow_key),
             headline,
@@ -64,28 +65,28 @@ impl<'a> StoryCtx<'a> {
     }
 
     /// The next element of the story's entrance.
-    fn slot(&self) -> Slot {
+    pub(super) fn slot(&self) -> Slot {
         self.entrance.slot()
     }
 
-    fn rise(&self, element: impl IntoElement) -> AnyElement {
+    pub(super) fn rise(&self, element: impl IntoElement) -> AnyElement {
         self.slot().rise(element)
     }
 
-    fn titled(&self, eyebrow_key: &str, title_key: &str) -> Div {
+    pub(super) fn titled(&self, eyebrow_key: &str, title_key: &str) -> Div {
         self.col(eyebrow_key, Some((t(title_key), 3.5)))
     }
 
-    fn title(&self, id: &GameId) -> SharedString {
+    pub(super) fn title(&self, id: &GameId) -> SharedString {
         game_title(id, self.snapshot)
     }
 
-    fn cover(&self, id: &GameId, width: f32) -> Option<AnyElement> {
+    pub(super) fn cover(&self, id: &GameId, width: f32) -> Option<AnyElement> {
         cover(self.snapshot.get(id), width)
     }
 }
 
-fn hours(seconds: u64) -> SharedString {
+pub(super) fn hours(seconds: u64) -> SharedString {
     text::hours(seconds / 60)
 }
 
@@ -112,8 +113,10 @@ impl YearReviewView {
             Story::TopGame => self.story_top_game(c),
             Story::TopGames => self.story_top_games(c),
             Story::Months => self.story_months(c),
+            Story::Marathon => self.story_marathon(c),
             Story::Records => self.story_records(c),
             Story::Rhythm => self.story_rhythm(c),
+            Story::Break => self.story_break(c),
             Story::Comebacks => self.story_comebacks(c),
             Story::NewAndBeaten => self.story_new_and_beaten(c),
             Story::Stores => self.story_stores(c),
@@ -169,6 +172,11 @@ impl YearReviewView {
         let total = c.slot();
         col.child(total.rise(display(total.count(c.r.seconds, hours), 8.)))
             .child(c.rise(lede(t("library.year.numbers.played"), c.ink)))
+            .children(
+                equivalences(c.r.seconds)
+                    .into_iter()
+                    .map(|line| c.rise(lede(line, c.ink))),
+            )
             .children(change.map(|pill| c.rise(pill)))
             .child(
                 h_flex()
@@ -315,21 +323,6 @@ impl YearReviewView {
 
     fn story_records(&self, c: StoryCtx<'_>) -> AnyElement {
         let mut specs: Vec<(IconName, SharedString, u64, RecordValue, SharedString)> = Vec::new();
-        if let Some(s) = &c.r.longest_session {
-            specs.push((
-                IconName::Timer,
-                t("library.year.records.session"),
-                s.seconds,
-                RecordValue::Duration,
-                t_args(
-                    "library.year.records.session_detail",
-                    &[
-                        ("title", &c.title(&s.game)),
-                        ("date", &text::long_date(s.start.date())),
-                    ],
-                ),
-            ));
-        }
         if let Some(run) = c.r.longest_streak.filter(|run| run.days > 1) {
             let end = run.start + chrono::Days::new(u64::from(run.days - 1));
             specs.push((
@@ -391,68 +384,11 @@ impl YearReviewView {
                 &[("weekday", &t(WEEKDAYS[d]))],
             )
         });
-        let peak_hour =
-            c.r.hours
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, s)| **s)
-                .filter(|(_, s)| **s > 0)
-                .map(|(h, &s)| SharedString::from(format!("{h:02}:00 · {}", hours(s))));
-        // 5 January 2026 is a Monday.
-        let weekday_labels: Vec<SharedString> = (0..7)
-            .map(|d| {
-                text::weekday_short(NaiveDate::from_ymd_opt(2026, 1, 5 + d).unwrap_or_default())
-            })
-            .collect();
-        let peak_weekday = busiest_day.map(|d| {
-            let short = weekday_labels
-                .get(d)
-                .cloned()
-                .unwrap_or_else(|| t(WEEKDAYS[d]));
-            SharedString::from(format!("{short} · {}", hours(c.r.weekdays[d])))
-        });
-        let slot = |grow, el| {
-            div()
-                .flex_grow(grow)
-                .flex_basis(relative(0.))
-                .min_w_0()
-                .child(el)
-        };
-        let col = c
-            .col("library.year.rhythm.eyebrow", headline)
-            .children(weekday.map(|w| c.rise(lede(w, c.ink))));
-        let (hours_chart, days_chart) = (c.slot(), c.slot());
-        col.child(
-            h_flex()
-                .pt_3()
-                .gap_4()
-                .items_stretch()
-                .child(slot(
-                    3.,
-                    hours_chart.rise(columns(
-                        "year-hour",
-                        &c.r.hours,
-                        Some((t("library.year.rhythm.hours"), peak_hour)),
-                        None,
-                        |h| (h % 6 == 0).then(|| SharedString::from(format!("{h:02}"))),
-                        |h, s| format!("{h:02}:00 · {}", hours(s)).into(),
-                        (c.primary, c.ink, hours_chart),
-                    )),
-                ))
-                .child(slot(
-                    1.,
-                    days_chart.rise(columns(
-                        "year-weekday",
-                        &c.r.weekdays,
-                        Some((t("library.year.rhythm.days"), peak_weekday)),
-                        None,
-                        |d| weekday_labels.get(d).cloned(),
-                        |d, s| format!("{} · {}", t(WEEKDAYS[d]), hours(s)).into(),
-                        (c.primary, c.ink, days_chart),
-                    )),
-                )),
-        )
-        .into_any_element()
+        let labels = weekday_short_labels();
+        c.col("library.year.rhythm.eyebrow", headline)
+            .children(weekday.map(|w| c.rise(lede(w, c.ink))))
+            .child(div().pt_3().w_full().child(self.rhythm_grid(c, &labels)))
+            .into_any_element()
     }
 
     fn story_comebacks(&self, c: StoryCtx<'_>) -> AnyElement {

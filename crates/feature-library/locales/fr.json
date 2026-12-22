@@ -848,7 +848,6 @@
   "library.year.months.busiest": "{month} a été votre plus gros mois, avec {hours}",
   "library.year.records.eyebrow": "Records",
   "library.year.records.title": "Vos records personnels",
-  "library.year.records.session": "Plus longue session",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Plus longue série",
   "library.year.records.streak_days_one": "{count} jour",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Un oiseau de nuit",
   "library.year.rhythm.weekday": "Votre jour de jeu préféré : {weekday}",
   "library.year.rhythm.hours": "Moment de la journée",
-  "library.year.rhythm.days": "Jour de la semaine",
   "library.year.weekday.monday": "lundi",
   "library.year.weekday.tuesday": "mardi",
   "library.year.weekday.wednesday": "mercredi",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Chargement des applications Microsoft Store…",
   "library.sideload.ms_store.no_match": "Aucune application Microsoft Store installée ne correspond à votre recherche.",
   "library.sideload.ms_store.search": "Rechercher des applications Microsoft Store…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "Soit {count} film d'affilée",
+  "library.year.numbers.films_other": "Soit {count} films d'affilée",
+  "library.year.numbers.orbits_one": "Pendant ce temps, la Station spatiale a fait {count} fois le tour de la Terre",
+  "library.year.numbers.orbits_other": "Pendant ce temps, la Station spatiale a fait {count} fois le tour de la Terre",
+  "library.year.marathon.eyebrow": "Votre marathon",
+  "library.year.marathon.versus_average": "{count} fois votre session moyenne ({average})",
+  "library.year.marathon.list": "Sessions les plus longues",
+  "library.year.break.eyebrow": "Votre plus longue pause",
+  "library.year.break.range": "Aucune partie du {from} au {to}",
+  "library.year.break.back": "Vous êtes revenu avec {title} le {date}"
 }

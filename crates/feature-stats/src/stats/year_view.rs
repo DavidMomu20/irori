@@ -291,10 +291,11 @@ fn story_art(story: Story, review: &YearReview, sessions: &[Timed]) -> Option<Ga
             .busiest_month()
             .and_then(|m| review.top_of_month(sessions, m).cloned())
             .or(top),
-        Story::Records => review
-            .longest_session
+        Story::Marathon => review.marathons.first().map(|s| s.game.clone()).or(top),
+        Story::Break => review
+            .longest_break
             .as_ref()
-            .map(|s| s.game.clone())
+            .map(|b| b.back_game.clone())
             .or(top),
         Story::Comebacks => review.comebacks.first().map(|c| c.id.clone()).or(top),
         Story::NewAndBeaten => review

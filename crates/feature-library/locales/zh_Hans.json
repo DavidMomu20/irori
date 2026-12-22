@@ -848,7 +848,6 @@
   "library.year.months.busiest": "玩得最多的月份是{month}，共 {hours}",
   "library.year.records.eyebrow": "纪录",
   "library.year.records.title": "你的个人纪录",
-  "library.year.records.session": "最长一次",
   "library.year.records.session_detail": "{title}，{date}",
   "library.year.records.streak": "最长连续",
   "library.year.records.streak_days_one": "{count} 天",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "夜猫子",
   "library.year.rhythm.weekday": "最爱的游玩日：{weekday}",
   "library.year.rhythm.hours": "时段",
-  "library.year.rhythm.days": "星期",
   "library.year.weekday.monday": "星期一",
   "library.year.weekday.tuesday": "星期二",
   "library.year.weekday.wednesday": "星期三",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "正在加载 Microsoft Store 应用…",
   "library.sideload.ms_store.no_match": "没有与搜索匹配的已安装 Microsoft Store 应用。",
   "library.sideload.ms_store.search": "搜索 Microsoft Store 应用…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "相当于连续看 {count} 部电影",
+  "library.year.numbers.films_other": "相当于连续看 {count} 部电影",
+  "library.year.numbers.orbits_one": "与此同时，空间站绕地球飞了 {count} 圈",
+  "library.year.numbers.orbits_other": "与此同时，空间站绕地球飞了 {count} 圈",
+  "library.year.marathon.eyebrow": "你的马拉松",
+  "library.year.marathon.versus_average": "是你平均时长（{average}）的 {count} 倍",
+  "library.year.marathon.list": "最长的游戏时段",
+  "library.year.break.eyebrow": "最长的休息",
+  "library.year.break.range": "{from} 至 {to} 没有游玩",
+  "library.year.break.back": "{date} 以《{title}》回归"
 }

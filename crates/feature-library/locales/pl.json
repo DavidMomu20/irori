@@ -848,7 +848,6 @@
   "library.year.months.busiest": "Najmocniejszy miesiąc: {month}, {hours}",
   "library.year.records.eyebrow": "Rekordy",
   "library.year.records.title": "Twoje rekordy",
-  "library.year.records.session": "Najdłuższa sesja",
   "library.year.records.session_detail": "{title}, {date}",
   "library.year.records.streak": "Najdłuższa seria",
   "library.year.records.streak_days_one": "{count} dzień",
@@ -862,7 +861,6 @@
   "library.year.rhythm.night": "Nocny marek",
   "library.year.rhythm.weekday": "Ulubiony dzień na granie: {weekday}",
   "library.year.rhythm.hours": "Pora dnia",
-  "library.year.rhythm.days": "Dzień tygodnia",
   "library.year.weekday.monday": "poniedziałek",
   "library.year.weekday.tuesday": "wtorek",
   "library.year.weekday.wednesday": "środa",
@@ -1641,5 +1639,15 @@
   "library.sideload.ms_store.loading": "Wczytywanie aplikacji Microsoft Store…",
   "library.sideload.ms_store.no_match": "Żadna zainstalowana aplikacja Microsoft Store nie pasuje do wyszukiwania.",
   "library.sideload.ms_store.search": "Szukaj aplikacji Microsoft Store…",
-  "library.sideload.platform.ms_store": "Microsoft Store"
+  "library.sideload.platform.ms_store": "Microsoft Store",
+  "library.year.numbers.films_one": "To {count} film bez przerwy",
+  "library.year.numbers.films_other": "To {count} filmów bez przerwy",
+  "library.year.numbers.orbits_one": "W tym czasie stacja kosmiczna okrążyła Ziemię {count} raz",
+  "library.year.numbers.orbits_other": "W tym czasie stacja kosmiczna okrążyła Ziemię {count} razy",
+  "library.year.marathon.eyebrow": "Twój maraton",
+  "library.year.marathon.versus_average": "{count} razy dłużej niż Twoja średnia sesja ({average})",
+  "library.year.marathon.list": "Najdłuższe sesje",
+  "library.year.break.eyebrow": "Twoja najdłuższa przerwa",
+  "library.year.break.range": "Bez grania od {from} do {to}",
+  "library.year.break.back": "Wróciłeś z {title}, {date}"
 }
