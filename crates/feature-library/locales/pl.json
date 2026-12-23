@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Najdłuższe sesje",
   "library.year.break.eyebrow": "Twoja najdłuższa przerwa",
   "library.year.break.range": "Bez grania od {from} do {to}",
-  "library.year.break.back": "Wróciłeś z {title}, {date}"
+  "library.year.break.back": "Wróciłeś z {title}, {date}",
+  "library.year.goal.eyebrow": "Twój cel na {year}",
+  "library.year.goal.reached": "Cel osiągnięty",
+  "library.year.goal.missed_one": "Zabrakło {count} gry",
+  "library.year.goal.missed_other": "Zabrakło {count} gier",
+  "library.year.captures.eyebrow": "Twoje zrzuty",
+  "library.year.captures.mostly_one": "zrzut, z {title}",
+  "library.year.captures.mostly_other": "zrzuty i klipy, głównie z {title}",
+  "library.year.captures.range": "Pierwszy {first}, ostatni {last}",
+  "library.year.achievements.eyebrow": "Osiągnięcia",
+  "library.year.achievements.unlocked_one": "osiągnięcie odblokowane w tym roku",
+  "library.year.achievements.unlocked_other": "osiągnięć odblokowanych w tym roku",
+  "library.year.achievements.rarest": "Najrzadsze"
 }

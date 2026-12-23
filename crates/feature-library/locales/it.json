@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Sessioni più lunghe",
   "library.year.break.eyebrow": "La tua pausa più lunga",
   "library.year.break.range": "Nessuna partita dal {from} al {to}",
-  "library.year.break.back": "Sei tornato con {title} il {date}"
+  "library.year.break.back": "Sei tornato con {title} il {date}",
+  "library.year.goal.eyebrow": "Il tuo obiettivo {year}",
+  "library.year.goal.reached": "Obiettivo raggiunto",
+  "library.year.goal.missed_one": "Ti è mancato {count} gioco",
+  "library.year.goal.missed_other": "Ti sono mancati {count} giochi",
+  "library.year.captures.eyebrow": "Le tue catture",
+  "library.year.captures.mostly_one": "cattura, di {title}",
+  "library.year.captures.mostly_other": "catture e clip, soprattutto di {title}",
+  "library.year.captures.range": "La prima il {first}, l'ultima il {last}",
+  "library.year.achievements.eyebrow": "Obiettivi",
+  "library.year.achievements.unlocked_one": "obiettivo sbloccato quest'anno",
+  "library.year.achievements.unlocked_other": "obiettivi sbloccati quest'anno",
+  "library.year.achievements.rarest": "Il più raro"
 }

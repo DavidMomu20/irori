@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Nejdelší relace",
   "library.year.break.eyebrow": "Vaše nejdelší pauza",
   "library.year.break.range": "Bez hraní od {from} do {to}",
-  "library.year.break.back": "Vrátili jste se s {title}, {date}"
+  "library.year.break.back": "Vrátili jste se s {title}, {date}",
+  "library.year.goal.eyebrow": "Váš cíl na {year}",
+  "library.year.goal.reached": "Cíl splněn",
+  "library.year.goal.missed_one": "Chyběla {count} hra",
+  "library.year.goal.missed_other": "Chybělo {count} her",
+  "library.year.captures.eyebrow": "Vaše snímky",
+  "library.year.captures.mostly_one": "snímek, ze hry {title}",
+  "library.year.captures.mostly_other": "snímky a klipy, hlavně ze hry {title}",
+  "library.year.captures.range": "První {first}, poslední {last}",
+  "library.year.achievements.eyebrow": "Úspěchy",
+  "library.year.achievements.unlocked_one": "úspěch odemčený letos",
+  "library.year.achievements.unlocked_other": "úspěchů odemčených letos",
+  "library.year.achievements.rarest": "Nejvzácnější"
 }

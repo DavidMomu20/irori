@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "最长的游戏时段",
   "library.year.break.eyebrow": "最长的休息",
   "library.year.break.range": "{from} 至 {to} 没有游玩",
-  "library.year.break.back": "{date} 以《{title}》回归"
+  "library.year.break.back": "{date} 以《{title}》回归",
+  "library.year.goal.eyebrow": "你的 {year} 年目标",
+  "library.year.goal.reached": "目标达成",
+  "library.year.goal.missed_one": "还差 {count} 款",
+  "library.year.goal.missed_other": "还差 {count} 款",
+  "library.year.captures.eyebrow": "你的截图",
+  "library.year.captures.mostly_one": "张截图，来自《{title}》",
+  "library.year.captures.mostly_other": "张截图和片段，主要来自《{title}》",
+  "library.year.captures.range": "第一张在 {first}，最后一张在 {last}",
+  "library.year.achievements.eyebrow": "成就",
+  "library.year.achievements.unlocked_one": "个成就今年解锁",
+  "library.year.achievements.unlocked_other": "个成就今年解锁",
+  "library.year.achievements.rarest": "最稀有"
 }

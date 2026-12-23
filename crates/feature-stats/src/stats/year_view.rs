@@ -20,7 +20,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, relative, rems,
 };
 use irori_core::GameId;
-use irori_services::{LibrarySnapshot, UserData};
+use irori_services::{AchievementIndex, LibrarySnapshot, UserData};
 use irori_ui::UiColors;
 use irori_ui::art::{Art, LruImageCache, art_store};
 use irori_ui::components::{ArtBackdrop, BackdropInk, CapsuleBtn, EmptyState, RowClickFn};
@@ -32,7 +32,9 @@ use super::spawn_blocking_load;
 use super::text;
 use super::year::{self, Story, Timed, YearReview};
 use super::year_card::{self, CardColors, CardGame, CardInput};
+use super::year_library::LibrarySources;
 use super::year_primitives::{accent, glass_pill, percent, year_facts};
+use super::{model, spawn_load};
 
 pub const YEAR_REVIEW_CONTEXT: &str = "YearReview";
 const CARD_GAMES: usize = 5;
@@ -41,6 +43,7 @@ const BACKDROP_FADE: Duration = Duration::from_millis(500);
 
 struct Loaded {
     sessions: Arc<Vec<Timed>>,
+    library: Arc<LibrarySources>,
     /// Years with play, newest first.
     years: Vec<i32>,
 }
@@ -84,19 +87,44 @@ impl YearReviewView {
         view
     }
 
+    /// Reads the achievements Irori already knows first, so every story is
+    /// known before the first one shows and the list never shifts under the user.
     fn load(&mut self, cx: &mut Context<Self>) {
+        let b = backend(cx);
+        spawn_load(
+            cx,
+            async move { b.achievement_index().await },
+            |this, achievements, cx| this.load_review(achievements, cx),
+        );
+    }
+
+    fn load_review(&mut self, achievements: Arc<AchievementIndex>, cx: &mut Context<Self>) {
         let (snapshot, user) = super::StatsView::library_data(cx);
         let (requested, today) = (self.requested, Local::now().date_naive());
         spawn_blocking_load(
             cx,
             move |b| {
-                let sessions = Arc::new(year::timed(b.visible_sessions(), local_time));
+                let visible = b.visible_sessions();
+                let library = Arc::new(LibrarySources {
+                    history: model::History::new(visible.clone(), model::local_start),
+                    screenshots: b.screenshots(),
+                    achievements,
+                });
+                let sessions = Arc::new(year::timed(visible, local_time));
                 let years = year::years(&sessions);
                 let year = requested
                     .filter(|y| years.contains(y))
                     .or_else(|| year::default_year(today, &years));
-                let review = year.map(|y| Arc::new(compute(&sessions, y, &user, &snapshot)));
-                (Loaded { sessions, years }, review)
+                let review =
+                    year.map(|y| Arc::new(compute(&sessions, &library, y, &user, &snapshot)));
+                (
+                    Loaded {
+                        sessions,
+                        library,
+                        years,
+                    },
+                    review,
+                )
             },
             |this, (loaded, review), cx| {
                 this.loaded = Some(loaded);
@@ -106,13 +134,17 @@ impl YearReviewView {
     }
 
     fn pick_year(&mut self, year: i32, cx: &mut Context<Self>) {
-        let Some(sessions) = self.loaded.as_ref().map(|l| l.sessions.clone()) else {
+        let Some((sessions, library)) = self
+            .loaded
+            .as_ref()
+            .map(|l| (l.sessions.clone(), l.library.clone()))
+        else {
             return;
         };
         let (snapshot, user) = super::StatsView::library_data(cx);
         spawn_blocking_load(
             cx,
-            move |_| Arc::new(compute(&sessions, year, &user, &snapshot)),
+            move |_| Arc::new(compute(&sessions, &library, year, &user, &snapshot)),
             |this, review, cx| this.show(Some(review), cx),
         );
     }
@@ -269,13 +301,16 @@ impl YearReviewView {
 
 fn compute(
     sessions: &[Timed],
+    library: &LibrarySources,
     year: i32,
     user: &UserData,
     snapshot: &LibrarySnapshot,
 ) -> YearReview {
-    year::compute(sessions, year, user, |id| {
+    let mut review = year::compute(sessions, year, user, |id| {
         snapshot.get(id).and_then(|g| g.system.clone())
-    })
+    });
+    review.library = library.year(year, user, snapshot, Local::now().date_naive());
+    review
 }
 
 fn local_time(time: &str) -> Option<NaiveDateTime> {

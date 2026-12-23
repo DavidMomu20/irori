@@ -8,6 +8,7 @@ use irori_services::{PlayStatus, Session, UserData};
 
 use super::model::{PLAYED_DAY_SECONDS, change_percent, game_id, rfc3339_day};
 use super::year_habits::{self, Break, WeekClock};
+use super::year_library::YearLibrary;
 
 pub const COMEBACK_DAYS: i64 = 60;
 const MAX_COMEBACKS: usize = 3;
@@ -94,7 +95,7 @@ pub enum Daypart {
     Night,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct YearReview {
     pub year: i32,
     pub seconds: u64,
@@ -110,6 +111,8 @@ pub struct YearReview {
     /// The year's longest sessions, longest first.
     pub marathons: Vec<Timed>,
     pub longest_break: Option<Break>,
+    /// Goal, captures and achievements, filled in by the view once loaded.
+    pub library: YearLibrary,
     pub longest_streak: Option<Run>,
     pub busiest_day: Option<(NaiveDate, u64)>,
     pub comebacks: Vec<Comeback>,
@@ -358,6 +361,7 @@ pub fn compute(
         beaten,
         stores,
         systems,
+        library: YearLibrary::default(),
     }
 }
 
@@ -374,6 +378,9 @@ pub enum Story {
     Break,
     Comebacks,
     NewAndBeaten,
+    Goal,
+    Captures,
+    Achievements,
     Stores,
     Summary,
 }
@@ -406,6 +413,9 @@ pub fn stories(r: &YearReview) -> Vec<Story> {
             Story::NewAndBeaten,
             !r.new_games.is_empty() || !r.beaten.is_empty(),
         ),
+        (Story::Goal, r.library.goal.is_some()),
+        (Story::Captures, r.library.captures.is_some()),
+        (Story::Achievements, r.library.achievements.is_some()),
         (Story::Stores, r.stores.len() > 1 || !r.systems.is_empty()),
         (Story::Summary, true),
     ]

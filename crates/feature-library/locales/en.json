@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Longest sessions",
   "library.year.break.eyebrow": "Your longest break",
   "library.year.break.range": "No games from {from} to {to}",
-  "library.year.break.back": "You came back with {title} on {date}"
+  "library.year.break.back": "You came back with {title} on {date}",
+  "library.year.goal.eyebrow": "Your {year} goal",
+  "library.year.goal.reached": "Goal reached",
+  "library.year.goal.missed_one": "{count} game short",
+  "library.year.goal.missed_other": "{count} games short",
+  "library.year.captures.eyebrow": "Your captures",
+  "library.year.captures.mostly_one": "capture, of {title}",
+  "library.year.captures.mostly_other": "captures and clips, mostly of {title}",
+  "library.year.captures.range": "The first on {first}, the last on {last}",
+  "library.year.achievements.eyebrow": "Achievements",
+  "library.year.achievements.unlocked_one": "achievement unlocked this year",
+  "library.year.achievements.unlocked_other": "achievements unlocked this year",
+  "library.year.achievements.rarest": "The rarest"
 }

@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Найдовші сесії",
   "library.year.break.eyebrow": "Найдовша перерва",
   "library.year.break.range": "Без ігор з {from} по {to}",
-  "library.year.break.back": "Ви повернулися з {title}, {date}"
+  "library.year.break.back": "Ви повернулися з {title}, {date}",
+  "library.year.goal.eyebrow": "Ваша мета на {year}",
+  "library.year.goal.reached": "Мету досягнуто",
+  "library.year.goal.missed_one": "Забракло {count} гри",
+  "library.year.goal.missed_other": "Забракло {count} ігор",
+  "library.year.captures.eyebrow": "Ваші знімки",
+  "library.year.captures.mostly_one": "знімок, з {title}",
+  "library.year.captures.mostly_other": "знімків і кліпів, здебільшого з {title}",
+  "library.year.captures.range": "Перший {first}, останній {last}",
+  "library.year.achievements.eyebrow": "Досягнення",
+  "library.year.achievements.unlocked_one": "досягнення отримано цього року",
+  "library.year.achievements.unlocked_other": "досягнень отримано цього року",
+  "library.year.achievements.rarest": "Найрідкісніше"
 }

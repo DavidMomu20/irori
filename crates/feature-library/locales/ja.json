@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "最長セッション",
   "library.year.break.eyebrow": "いちばん長い休み",
   "library.year.break.range": "{from}〜{to} はプレイなし",
-  "library.year.break.back": "{date} に {title} で復帰"
+  "library.year.break.back": "{date} に {title} で復帰",
+  "library.year.goal.eyebrow": "{year} 年の目標",
+  "library.year.goal.reached": "目標達成",
+  "library.year.goal.missed_one": "あと {count} 本",
+  "library.year.goal.missed_other": "あと {count} 本",
+  "library.year.captures.eyebrow": "キャプチャ",
+  "library.year.captures.mostly_one": "件のキャプチャ（{title}）",
+  "library.year.captures.mostly_other": "件のキャプチャとクリップ（主に {title}）",
+  "library.year.captures.range": "最初は {first}、最後は {last}",
+  "library.year.achievements.eyebrow": "実績",
+  "library.year.achievements.unlocked_one": "件の実績を今年解除",
+  "library.year.achievements.unlocked_other": "件の実績を今年解除",
+  "library.year.achievements.rarest": "いちばんレア"
 }

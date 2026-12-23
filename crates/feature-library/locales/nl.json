@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Langste sessies",
   "library.year.break.eyebrow": "Je langste pauze",
   "library.year.break.range": "Niet gespeeld van {from} tot {to}",
-  "library.year.break.back": "Je kwam terug met {title} op {date}"
+  "library.year.break.back": "Je kwam terug met {title} op {date}",
+  "library.year.goal.eyebrow": "Je doel voor {year}",
+  "library.year.goal.reached": "Doel gehaald",
+  "library.year.goal.missed_one": "{count} game te kort",
+  "library.year.goal.missed_other": "{count} games te kort",
+  "library.year.captures.eyebrow": "Je opnamen",
+  "library.year.captures.mostly_one": "opname, van {title}",
+  "library.year.captures.mostly_other": "schermafbeeldingen en clips, vooral van {title}",
+  "library.year.captures.range": "De eerste op {first}, de laatste op {last}",
+  "library.year.achievements.eyebrow": "Prestaties",
+  "library.year.achievements.unlocked_one": "prestatie vrijgespeeld dit jaar",
+  "library.year.achievements.unlocked_other": "prestaties vrijgespeeld dit jaar",
+  "library.year.achievements.rarest": "De zeldzaamste"
 }

@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Cele mai lungi sesiuni",
   "library.year.break.eyebrow": "Cea mai lungă pauză",
   "library.year.break.range": "Fără joc între {from} și {to}",
-  "library.year.break.back": "Ai revenit cu {title} pe {date}"
+  "library.year.break.back": "Ai revenit cu {title} pe {date}",
+  "library.year.goal.eyebrow": "Obiectivul tău pentru {year}",
+  "library.year.goal.reached": "Obiectiv atins",
+  "library.year.goal.missed_one": "A lipsit {count} joc",
+  "library.year.goal.missed_other": "Au lipsit {count} jocuri",
+  "library.year.captures.eyebrow": "Capturile tale",
+  "library.year.captures.mostly_one": "captură, din {title}",
+  "library.year.captures.mostly_other": "capturi și clipuri, mai ales din {title}",
+  "library.year.captures.range": "Prima pe {first}, ultima pe {last}",
+  "library.year.achievements.eyebrow": "Realizări",
+  "library.year.achievements.unlocked_one": "realizare deblocată anul acesta",
+  "library.year.achievements.unlocked_other": "realizări deblocate anul acesta",
+  "library.year.achievements.rarest": "Cea mai rară"
 }

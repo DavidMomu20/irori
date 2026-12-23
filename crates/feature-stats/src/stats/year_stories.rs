@@ -119,6 +119,9 @@ impl YearReviewView {
             Story::Break => self.story_break(c),
             Story::Comebacks => self.story_comebacks(c),
             Story::NewAndBeaten => self.story_new_and_beaten(c),
+            Story::Goal => self.story_goal(c),
+            Story::Captures => self.story_captures(c, cx),
+            Story::Achievements => self.story_achievements(c),
             Story::Stores => self.story_stores(c),
             Story::Summary => self.story_summary(c, cx),
         };

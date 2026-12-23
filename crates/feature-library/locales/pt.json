@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Sessões mais longas",
   "library.year.break.eyebrow": "A sua pausa mais longa",
   "library.year.break.range": "Sem jogar de {from} a {to}",
-  "library.year.break.back": "Voltou com {title} a {date}"
+  "library.year.break.back": "Voltou com {title} a {date}",
+  "library.year.goal.eyebrow": "A sua meta de {year}",
+  "library.year.goal.reached": "Meta cumprida",
+  "library.year.goal.missed_one": "Faltou {count} jogo",
+  "library.year.goal.missed_other": "Faltaram {count} jogos",
+  "library.year.captures.eyebrow": "As suas capturas",
+  "library.year.captures.mostly_one": "captura, de {title}",
+  "library.year.captures.mostly_other": "capturas e clips, sobretudo de {title}",
+  "library.year.captures.range": "A primeira a {first}, a última a {last}",
+  "library.year.achievements.eyebrow": "Conquistas",
+  "library.year.achievements.unlocked_one": "conquista desbloqueada este ano",
+  "library.year.achievements.unlocked_other": "conquistas desbloqueadas este ano",
+  "library.year.achievements.rarest": "A mais rara"
 }

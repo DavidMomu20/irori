@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "En uzun oturumlar",
   "library.year.break.eyebrow": "En uzun molan",
   "library.year.break.range": "{from} ile {to} arasında oynamadın",
-  "library.year.break.back": "{date} tarihinde {title} ile döndün"
+  "library.year.break.back": "{date} tarihinde {title} ile döndün",
+  "library.year.goal.eyebrow": "{year} hedefin",
+  "library.year.goal.reached": "Hedefe ulaşıldı",
+  "library.year.goal.missed_one": "{count} oyun eksik kaldı",
+  "library.year.goal.missed_other": "{count} oyun eksik kaldı",
+  "library.year.captures.eyebrow": "Ekran görüntülerin",
+  "library.year.captures.mostly_one": "görüntü, {title} oyunundan",
+  "library.year.captures.mostly_other": "görüntü ve klip, çoğu {title} oyunundan",
+  "library.year.captures.range": "İlki {first}, sonuncusu {last}",
+  "library.year.achievements.eyebrow": "Başarımlar",
+  "library.year.achievements.unlocked_one": "bu yıl açılan başarım",
+  "library.year.achievements.unlocked_other": "bu yıl açılan başarım",
+  "library.year.achievements.rarest": "En nadiri"
 }

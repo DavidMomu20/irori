@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "가장 긴 세션",
   "library.year.break.eyebrow": "가장 긴 휴식",
   "library.year.break.range": "{from}부터 {to}까지 플레이 없음",
-  "library.year.break.back": "{date}에 {title}(으)로 복귀"
+  "library.year.break.back": "{date}에 {title}(으)로 복귀",
+  "library.year.goal.eyebrow": "{year}년 목표",
+  "library.year.goal.reached": "목표 달성",
+  "library.year.goal.missed_one": "{count}개 부족",
+  "library.year.goal.missed_other": "{count}개 부족",
+  "library.year.captures.eyebrow": "나의 캡처",
+  "library.year.captures.mostly_one": "개의 캡처 ({title})",
+  "library.year.captures.mostly_other": "개의 캡처와 클립 (주로 {title})",
+  "library.year.captures.range": "처음은 {first}, 마지막은 {last}",
+  "library.year.achievements.eyebrow": "업적",
+  "library.year.achievements.unlocked_one": "개의 업적을 올해 달성",
+  "library.year.achievements.unlocked_other": "개의 업적을 올해 달성",
+  "library.year.achievements.rarest": "가장 희귀한 업적"
 }

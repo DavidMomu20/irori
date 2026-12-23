@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Längsta sessionerna",
   "library.year.break.eyebrow": "Din längsta paus",
   "library.year.break.range": "Inget spelande från {from} till {to}",
-  "library.year.break.back": "Du kom tillbaka med {title} den {date}"
+  "library.year.break.back": "Du kom tillbaka med {title} den {date}",
+  "library.year.goal.eyebrow": "Ditt mål för {year}",
+  "library.year.goal.reached": "Målet nått",
+  "library.year.goal.missed_one": "{count} spel kvar",
+  "library.year.goal.missed_other": "{count} spel kvar",
+  "library.year.captures.eyebrow": "Dina skärmbilder",
+  "library.year.captures.mostly_one": "skärmbild, från {title}",
+  "library.year.captures.mostly_other": "skärmbilder och klipp, mest från {title}",
+  "library.year.captures.range": "Den första den {first}, den sista den {last}",
+  "library.year.achievements.eyebrow": "Prestationer",
+  "library.year.achievements.unlocked_one": "prestation upplåst i år",
+  "library.year.achievements.unlocked_other": "prestationer upplåsta i år",
+  "library.year.achievements.rarest": "Den ovanligaste"
 }

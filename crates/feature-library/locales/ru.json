@@ -1649,5 +1649,17 @@
   "library.year.marathon.list": "Самые долгие сессии",
   "library.year.break.eyebrow": "Самый долгий перерыв",
   "library.year.break.range": "Без игр с {from} по {to}",
-  "library.year.break.back": "Вы вернулись с {title}, {date}"
+  "library.year.break.back": "Вы вернулись с {title}, {date}",
+  "library.year.goal.eyebrow": "Ваша цель на {year}",
+  "library.year.goal.reached": "Цель достигнута",
+  "library.year.goal.missed_one": "Не хватило {count} игры",
+  "library.year.goal.missed_other": "Не хватило {count} игр",
+  "library.year.captures.eyebrow": "Ваши снимки",
+  "library.year.captures.mostly_one": "снимок, из {title}",
+  "library.year.captures.mostly_other": "снимков и клипов, в основном из {title}",
+  "library.year.captures.range": "Первый {first}, последний {last}",
+  "library.year.achievements.eyebrow": "Достижения",
+  "library.year.achievements.unlocked_one": "достижение получено в этом году",
+  "library.year.achievements.unlocked_other": "достижений получено в этом году",
+  "library.year.achievements.rarest": "Самое редкое"
 }

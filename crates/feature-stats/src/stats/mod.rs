@@ -27,6 +27,8 @@ pub(crate) mod year;
 mod year_card;
 mod year_habits;
 mod year_habits_view;
+mod year_library;
+mod year_library_view;
 mod year_motion;
 mod year_primitives;
 mod year_stories;
@@ -601,7 +603,7 @@ pub(super) fn spawn_blocking_load<V: 'static, T: Send + 'static>(
     );
 }
 
-fn deduplicated_library_keys(
+pub(super) fn deduplicated_library_keys(
     snapshot: &LibrarySnapshot,
     user: &UserData,
     history: &History,
