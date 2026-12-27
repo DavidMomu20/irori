@@ -8,6 +8,7 @@ pub(crate) mod details;
 mod empty;
 mod frame;
 mod gamepad_nav;
+mod group_heading;
 mod list_columns;
 pub(crate) mod look;
 mod menu_header;
@@ -212,6 +213,10 @@ impl LibraryView {
         crate::init(cx);
         let m = models(cx).clone();
         let ui = m.settings.read(cx).app.ui.clone();
+        #[cfg(all(windows, not(test)))]
+        if window.is_window_active() {
+            helpers::warm_surprise_me(cx);
+        }
 
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder(t("library.search.placeholder")));
@@ -689,16 +694,21 @@ impl LibraryView {
         self.compat_tasks.clear();
     }
 
-    /// A file or folder dropped on the library: the Add game dialog filled in
-    /// from the file, or the games found in the folder. Only the first of
-    /// several dropped paths is added.
+    /// Files or folders dropped on the library: a single file opens the Add
+    /// game dialog, a single folder opens the folder scanner, and multiple
+    /// dropped paths open the batch import dialog.
     fn on_paths_dropped(
         &mut self,
         paths: &ExternalPaths,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(path) = paths.paths().first().cloned() else {
+        let dropped = paths.paths();
+        if dropped.len() > 1 {
+            irori_ui::import_dialogs::open_add_dropped_files_dialog(dropped.to_vec(), window, cx);
+            return;
+        }
+        let Some(path) = dropped.first().cloned() else {
             return;
         };
         let bundle = cfg!(target_os = "macos")
@@ -706,7 +716,7 @@ impl LibraryView {
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("app"));
         if path.is_dir() && !bundle {
-            crate::dialogs::folder::open_add_dropped_folder_dialog(path, window, cx);
+            irori_ui::import_dialogs::open_add_dropped_folder_dialog(path, window, cx);
         } else {
             irori_ui::import_dialogs::open_add_dropped_file_dialog(path, window, cx);
         }
@@ -1190,6 +1200,10 @@ impl Render for LibraryView {
                     cx.listener(|this, _: &fz::PrevTab, w, cx| this.step_view_tab(-1, w, cx)),
                 )
                 .on_action(cx.listener(|this, _: &fz::NextTab, w, cx| this.step_view_tab(1, w, cx)))
+            })
+            .when(cfg!(all(windows, not(test))), |el| {
+                el.on_mouse_move(|_, _, cx| helpers::warm_surprise_me(cx))
+                    .capture_key_down(|_, _, cx| helpers::warm_surprise_me(cx))
             })
             .on_drop(cx.listener(Self::on_paths_dropped))
             .size_full()

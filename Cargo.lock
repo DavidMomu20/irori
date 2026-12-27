@@ -6217,7 +6217,6 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "irori-core",
- "irori-emulation",
  "irori-engines",
  "irori-extras",
  "irori-services",
@@ -7205,7 +7204,6 @@ dependencies = [
  "wayland-protocols",
  "which 8.0.7",
  "windows 0.62.2",
- "windows-sys 0.61.2",
  "x11rb",
  "zstd",
 ]
