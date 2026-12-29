@@ -96,6 +96,40 @@ pub fn top_card_widths_for(
     let h = (available * 0.106).clamp(TOP_CARD_MIN_HEIGHT_REM, TOP_CARD_MAX_HEIGHT_REM);
     (widths, h)
 }
+
+/// Space over the first row when the tabs sit in the title bar, in rem.
+pub const LEAD_GAP_REM: f32 = 0.75;
+
+/// Height of the top section collapsed to its heading, in rem.
+pub const TOP_COLLAPSED_REM: f32 = TOP_EYEBROW_REM + 0.35;
+
+/// Height of the top section with a row of `card_rem` tall cards, in rem.
+pub fn top_row_rem(card_rem: f32) -> f32 {
+    TOP_EYEBROW_REM + ROW_INSET_REM + card_rem + 0.65
+}
+
+/// Library body height (in rem) under which "Continue playing" becomes a slim
+/// strip, so the covers keep most of a short window.
+pub const TOP_STRIP_BELOW_REM: f32 = 50.0;
+/// Height of the slim strip's items, in rem.
+pub const TOP_STRIP_HEIGHT_REM: f32 = 3.25;
+/// Gap between the slim strip's items, in rem.
+pub const TOP_STRIP_GAP_REM: f32 = 0.75;
+/// Narrowest one slim strip item gets, in rem.
+const TOP_STRIP_ITEM_MIN_REM: f32 = 11.5;
+/// Most items the slim strip shows on one row.
+const TOP_STRIP_MAX_VISIBLE: usize = 6;
+
+/// Equal widths (in rem) for as many slim strip items as `available_rem`
+/// holds, up to `count`.
+pub fn top_strip_widths(count: usize, available_rem: f32) -> Vec<f32> {
+    let fits = ((available_rem + TOP_STRIP_GAP_REM) / (TOP_STRIP_ITEM_MIN_REM + TOP_STRIP_GAP_REM))
+        .floor() as usize;
+    let slots = fits.clamp(1, TOP_STRIP_MAX_VISIBLE);
+    let width = (available_rem - TOP_STRIP_GAP_REM * (slots - 1) as f32) / slots as f32;
+    vec![width; count.min(slots)]
+}
+
 /// Space above each row so a focused tile's ring is not clipped, in rem.
 pub const ROW_INSET_REM: f32 = 0.25;
 /// Horizontal content inset of the scroll region, in rem.
@@ -308,6 +342,51 @@ pub fn grid_metrics_shaped(
         gap_rem: gap,
         list_row_rem: LIST_ROW_REM * density.row_scale(),
         focus_list_row_rem: focus_list_row_rem(density),
+    }
+}
+
+/// [`grid_metrics_shaped`] with covers also shrunk, never below
+/// [`MIN_TILE_REM`], until two whole rows (or one, when two can't fit) are
+/// visible in `height_rem`.
+pub fn grid_metrics_fitting(
+    available_rem: f32,
+    height_rem: f32,
+    preferred_rem: f32,
+    density: Density,
+    caption: CoverCaption,
+    shape: CoverShape,
+) -> GridMetrics {
+    let metrics = grid_metrics_shaped(available_rem, preferred_rem, density, caption, shape);
+    let floor = MIN_TILE_REM * density.cover_scale() * shape.width_scale();
+    let gap = metrics.gap_rem;
+    let tallest_for = |rows: f32| {
+        let row = (height_rem - gap * (rows - 1.0)) / rows;
+        (row - ROW_INSET_REM - caption_rem(caption)) / shape.ratio()
+    };
+    // A lone row keeps close to the preferred size, for more games in it.
+    let preferred = preferred_rem.clamp(MIN_TILE_REM, MAX_TILE_REM)
+        * density.cover_scale()
+        * shape.width_scale();
+    let two = tallest_for(2.0);
+    let one = tallest_for(1.0).min(preferred * 1.1);
+    let tallest = if two >= floor { two } else { one };
+    if tallest < floor {
+        return metrics;
+    }
+    if metrics.tile_rem <= tallest {
+        return metrics;
+    }
+    let mut columns = (((available_rem + gap) / (tallest + gap)).ceil() as usize).max(1);
+    let fill = |columns: usize| (available_rem - gap * (columns as f32 - 1.0)) / columns as f32;
+    if columns > 1 && fill(columns) < floor {
+        columns -= 1;
+    }
+    let tile_rem = fill(columns).min(tallest).max(floor.min(available_rem));
+    GridMetrics {
+        columns,
+        tile_rem,
+        row_rem: ROW_INSET_REM + tile_rem * shape.ratio() + caption_rem(caption) + gap,
+        ..metrics
     }
 }
 

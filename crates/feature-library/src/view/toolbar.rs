@@ -9,24 +9,22 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, MoveDown, MoveUp};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, Context, Focusable as _, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, Pixels, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, ease_out_quint, point, px,
-    rems, transparent_black,
+    IntoElement, KeyDownEvent, ParentElement as _, Pixels, SharedString, Styled as _, Window,
+    canvas, div, ease_out_quint, point, px, rems, transparent_black,
 };
-use irori_core::Runner;
 use irori_services::StoreFilter;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::models;
-use irori_ui::style::{KeyboardFocusable as _, TEXT_CONTRAST, legible};
+use irori_ui::style::{TEXT_CONTRAST, legible};
 use irori_ui::theme::UiColors;
 
+use super::toolbar_details::{account_label, signed_in_accounts};
 use super::{Item, LibraryView, item_rem};
-use crate::chips::{self, FilterChipKind};
+use crate::chips::{self};
 use crate::ext_collections::toolbar_filter_chips;
 use crate::filter::{AccountFilter, ViewFilter};
 use crate::{grid, views};
@@ -67,13 +65,31 @@ impl LibraryView {
         cx.notify();
     }
 
+    /// The tabs + tools row with the rows under it, over the covers.
+    pub(super) fn render_toolbar_block(
+        &mut self,
+        filter: &ViewFilter,
+        trailing: Option<AnyElement>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let row = self.render_toolbar_row(filter, trailing, window, cx);
+        let details = self.render_toolbar_details(filter, cx);
+        v_flex()
+            .w_full()
+            .gap_2()
+            .child(row)
+            .children(details)
+            .into_any_element()
+    }
+
     /// Unified single-line top bar shared identically across `Browse` and
     /// `Focus` modes:
     /// - Left: borderless draggable tabs + hairline divider + icon-only Filters
     /// - Right: compact search + Shuffle + `View ▾` + Refresh + `+ Add ▾`
     ///
     /// Active filter chips appear below only when filters are active.
-    pub(super) fn render_toolbar_block(
+    pub(super) fn render_toolbar_row(
         &mut self,
         filter: &ViewFilter,
         trailing: Option<AnyElement>,
@@ -85,7 +101,12 @@ impl LibraryView {
         let display = self.render_display_controls(cx);
         let divider = irori_ui::surface::hairline_color(cx);
 
+        // In the title bar the controls sit on top of the area that drags the
+        // window; the gaps between them keep dragging it.
+        let in_title_bar = self.in_title_bar;
         let right_controls = h_flex()
+            .debug_selector(|| "library-toolbar-tools".into())
+            .when(in_title_bar, |d| d.occlude())
             .flex_shrink_0()
             .items_center()
             .gap_1p5()
@@ -99,8 +120,9 @@ impl LibraryView {
             .children(trailing)
             .into_any_element();
 
-        let top_bar = if self.ui_prefs.library_quick_controls {
+        if self.ui_prefs.library_quick_controls {
             let left_extras = h_flex()
+                .when(in_title_bar, |d| d.occlude())
                 .flex_shrink_0()
                 .items_center()
                 .gap_1p5()
@@ -119,6 +141,7 @@ impl LibraryView {
                 .flex_wrap()
                 .child(
                     h_flex()
+                        .when(in_title_bar, |d| d.occlude())
                         .items_center()
                         .gap_1p5()
                         .child(parts.filters_trigger)
@@ -126,18 +149,7 @@ impl LibraryView {
                 )
                 .child(right_controls)
                 .into_any_element()
-        };
-
-        let emulated_bar = self.render_emulated_systems_bar(filter, cx);
-        let art_banner = self.render_art_fetch_banner(cx);
-        v_flex()
-            .w_full()
-            .gap_2()
-            .child(top_bar)
-            .children(emulated_bar)
-            .children(parts.chips_row)
-            .children(art_banner)
-            .into_any_element()
+        }
     }
 
     fn build_narrowing_parts(
@@ -150,8 +162,7 @@ impl LibraryView {
         let col_tabs = views::all_collection_tabs(&user);
         let active_tab =
             chips::active_tab_for_collections(filter, self.active_tab.as_ref(), &col_tabs);
-        let filter_chips = toolbar_filter_chips(filter, active_tab.as_ref(), &user, cx);
-        let active = filter_chips.len();
+        let active = toolbar_filter_chips(filter, active_tab.as_ref(), &user, cx).len();
         let panel = self.filters_panel.clone();
         let filters_tooltip = {
             let mut parts = vec![t("library.toolbar.filters_tooltip").to_string()];
@@ -184,45 +195,9 @@ impl LibraryView {
 
         let c = UiColors::of(cx);
         let chip_fg = legible(c.primary, &[c.bg], TEXT_CONTRAST, cx);
-        let (chip_bg, chip_hover, chip_border) = (
-            c.primary.opacity(0.14),
-            c.primary.opacity(0.24),
-            c.primary.opacity(0.36),
-        );
 
-        let multi_account_stores: Vec<(Runner, Vec<(String, String)>)> = {
-            let accounts_model = models(cx).accounts.read(cx);
-            Runner::ALL
-                .into_iter()
-                .filter_map(|runner| {
-                    let signed_in: Vec<(String, String)> = accounts_model
-                        .accounts(&runner)
-                        .iter()
-                        .filter(|a| a.signed_in)
-                        .map(|a| {
-                            let display = if a.display_name.trim().is_empty() {
-                                a.account_id.clone()
-                            } else {
-                                a.display_name.clone()
-                            };
-                            (a.account_id.clone(), display)
-                        })
-                        .collect();
-                    (signed_in.len() >= 2).then_some((runner, signed_in))
-                })
-                .collect()
-        };
-
-        let active_account_label: Option<String> = filter.account.as_ref().and_then(|acc| {
-            multi_account_stores
-                .iter()
-                .find(|(r, _)| *r == acc.runner)
-                .and_then(|(_, list)| {
-                    list.iter()
-                        .find(|(id, _)| id == &acc.account_id)
-                        .map(|(_, name)| name.clone())
-                })
-        });
+        let multi_account_stores = signed_in_accounts(cx);
+        let active_account_label = account_label(filter, &multi_account_stores);
 
         let account_switcher = (!multi_account_stores.is_empty()).then(|| {
             let several_stores = multi_account_stores.len() > 1;
@@ -300,58 +275,6 @@ impl LibraryView {
                     }
                     menu
                 })
-        });
-
-        let chip_elements: Vec<AnyElement> = filter_chips
-            .into_iter()
-            .map(|chip| {
-                let kind = chip.kind;
-                let label = if kind == FilterChipKind::Account {
-                    active_account_label.clone().unwrap_or(chip.label)
-                } else {
-                    chip.label
-                };
-                let remove_tip = t_args("library.toolbar.remove_filter", &[("label", &label)]);
-                let chip_id = SharedString::from(format!("library-filter-chip-{}", kind.id()));
-                h_flex()
-                    .id(chip_id.clone())
-                    .debug_selector(move || chip_id.to_string())
-                    .keyboard_focusable(cx)
-                    .flex_shrink_0()
-                    .h(rems(1.6))
-                    .pl_2p5()
-                    .pr_1p5()
-                    .gap_1()
-                    .items_center()
-                    .rounded_full()
-                    .bg(chip_bg)
-                    .border_1()
-                    .border_color(chip_border)
-                    .text_xs()
-                    .font_medium()
-                    .text_color(chip_fg)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(chip_hover))
-                    .tooltip(move |window, cx| Tooltip::new(remove_tip.clone()).build(window, cx))
-                    .child(div().max_w(rems(14.)).truncate().child(label))
-                    .child(Icon::new(IconName::X).xsmall())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.update_filter(|f| chips::remove_filter_chip(f, kind), cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect();
-
-        let clear_chips = (active > 0).then(|| {
-            Button::new("library-clear-filter-chips")
-                .debug_selector(|| "library-clear-filter-chips".into())
-                .xsmall()
-                .ghost()
-                .rounded_full()
-                .label(t("library.toolbar.clear_filters"))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.update_filter(ViewFilter::reset_filters, cx);
-                }))
         });
 
         let search_tooltip = super::search_placeholder_for(active_tab.as_ref(), false, &user);
@@ -506,22 +429,10 @@ impl LibraryView {
             )
             .into_any_element();
 
-        let chips_row = (!chip_elements.is_empty()).then(|| {
-            h_flex()
-                .w_full()
-                .items_center()
-                .flex_wrap()
-                .gap_1p5()
-                .children(chip_elements)
-                .children(clear_chips)
-                .into_any_element()
-        });
-
         NarrowingParts {
             filters_trigger,
             account_switcher: account_switcher.map(IntoElement::into_any_element),
             search_box,
-            chips_row,
         }
     }
 
@@ -675,7 +586,6 @@ struct NarrowingParts {
     filters_trigger: AnyElement,
     account_switcher: Option<AnyElement>,
     search_box: AnyElement,
-    chips_row: Option<AnyElement>,
 }
 
 /// Measured toolbar over the list.

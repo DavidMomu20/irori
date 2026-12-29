@@ -107,19 +107,22 @@ impl LibraryView {
         if irori_ui::hooks::steam_library_hint_shown(cx) {
             bands.push(Band::SteamHint);
         }
+        let mut tools = Vec::new();
+        if self.ui_prefs.library_quick_controls {
+            tools.push(Band::Tabs);
+        }
+        tools.push(Band::Toolbar);
+        if self.in_title_bar {
+            bands.splice(0..0, tools.drain(..));
+        }
         if self.has_separate_header_band() {
             bands.push(Band::Header);
+            if !self.ui_prefs.library_top_collapsed {
+                bands.push(Band::TopRow);
+            }
         }
-        if self.frame.toolbar_in_list
-            && self.frame.top.is_some()
-            && !self.ui_prefs.library_top_collapsed
-        {
-            bands.push(Band::TopRow);
-        }
-        if self.ui_prefs.library_quick_controls {
-            bands.push(Band::Tabs);
-        }
-        bands.extend([Band::Toolbar, Band::Grid]);
+        bands.append(&mut tools);
+        bands.push(Band::Grid);
         if self.selection.is_active() {
             bands.push(Band::Bulk);
         }
@@ -129,7 +132,7 @@ impl LibraryView {
     fn focus_band(&mut self, band: Band, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let handle = self.nav_focus.band(band).clone();
         match band {
-            Band::Header if self.frame.toolbar_in_list => {
+            Band::Header if self.has_separate_header_band() => {
                 if focus_zones::focus_first_in_container(&handle, window, cx) {
                     self.scroll.scroll_to_item(0, ScrollStrategy::Top);
                     return true;

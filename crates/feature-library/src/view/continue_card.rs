@@ -8,16 +8,16 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, BoxShadow, Context, ElementId, Hsla, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, Window, div, linear_color_stop, linear_gradient, point, px, rems, rgb,
+    AnyElement, Context, ElementId, Hsla, InteractiveElement as _, IntoElement, ObjectFit,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Window, div, linear_color_stop, linear_gradient, px, rems, rgb,
 };
 use irori_core::GameInfo;
 use irori_ui::components::{
     ArtImage, art_image_cover, art_img, art_loading, art_missing, physical_width,
 };
 use irori_ui::i18n::t;
-use irori_ui::style::{KeyboardFocusable as _, art_tint};
+use irori_ui::style::KeyboardFocusable as _;
 use irori_ui::theme::UiColors;
 use irori_ui::{Route, models, navigate};
 
@@ -132,21 +132,9 @@ impl LibraryView {
                 let px = physical_width(rems(logo_decode_rem), window);
                 art_img(&url, px, true, cx)
             });
-        // Hovered cards glow softly in their art's colour.
-        let glow = game
-            .hero_art()
-            .map(str::to_owned)
-            .and_then(|url| irori_ui::art::ambient(&url, cx))
-            .map(|a| BoxShadow {
-                color: art_tint(a.rgb, cx).opacity(0.46),
-                offset: point(px(0.), px(10.)),
-                blur_radius: px(32.),
-                spread_radius: px(-4.),
-                inset: false,
-            });
         let c = UiColors::of(cx);
         let theme = cx.theme();
-        let (is_dark, mono) = (theme.mode.is_dark(), theme.mono_font_family.clone());
+        let is_dark = theme.mode.is_dark();
         let radius = rems(0.9);
         let scrim_base: Hsla = rgb(0x0a0c10).into();
         let rest_edge = if is_dark {
@@ -213,7 +201,6 @@ impl LibraryView {
         let meta_line = (!meta.is_empty()).then(|| {
             div()
                 .mt_0p5()
-                .font_family(mono)
                 .text_xs()
                 .font_medium()
                 .text_color(gpui_kit::white().opacity(0.76))
@@ -280,7 +267,7 @@ impl LibraryView {
                                     .w_full()
                                     .when(featured, |el| el.text_xl())
                                     .when(!featured, |el| el.text_base())
-                                    .font_extrabold()
+                                    .font_semibold()
                                     .text_color(gpui_kit::white())
                                     .truncate()
                                     .child(game.title.clone())
@@ -326,10 +313,7 @@ impl LibraryView {
             .flex_shrink_0()
             .rounded(radius)
             .shadow(irori_ui::surface::elevation_shadow(cx))
-            .hover(move |s| match glow {
-                Some(glow) => s.shadow(vec![glow]),
-                None => s.shadow_lg(),
-            })
+            .hover(|s| s.shadow_lg())
             .on_click(move |_, _, cx| navigate(Route::Game(click_id.clone()), cx))
             .child(art)
             .context_menu(move |menu, window, cx| {
@@ -368,30 +352,11 @@ impl LibraryView {
                     cx.stop_propagation();
                     this.run_command(&id, command.clone(), window, cx)
                 }));
-            return div()
-                .rounded_full()
-                .when(!playing, |d| {
-                    d.shadow(vec![BoxShadow {
-                        color: c.primary.opacity(0.44),
-                        offset: point(px(0.), px(5.)),
-                        blur_radius: px(18.),
-                        spread_radius: px(-1.),
-                        inset: false,
-                    }])
-                })
-                .child(button)
-                .into_any_element();
+            return button.into_any_element();
         }
         let tip = label.clone();
         let btn_id = SharedString::from(format!("card-primary:{}", ctx.key));
         let btn_sel = btn_id.clone();
-        let btn_glow = vec![BoxShadow {
-            color: c.primary.opacity(0.5),
-            offset: point(px(0.), px(3.)),
-            blur_radius: px(14.),
-            spread_radius: px(0.),
-            inset: false,
-        }];
         let (rest_bg, rest_border, rest_fg) = if playing {
             (c.primary, c.primary, primary_fg)
         } else {
@@ -429,7 +394,6 @@ impl LibraryView {
                         s.bg(primary_hover)
                             .border_color(primary_hover)
                             .text_color(primary_fg)
-                            .shadow(btn_glow.clone())
                     })
                     .tooltip(move |window, cx| irori_ui::tooltip::plain(tip.clone(), window, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -522,8 +486,13 @@ impl LibraryView {
                 .xsmall()
                 .text_color(c.muted),
             )
-            .child(div().size(px(6.)).rounded_full().bg(c.primary))
-            .child(irori_ui::style::caption(title, cx))
+            .child(
+                div()
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(c.muted)
+                    .child(title),
+            )
             .when(collapsed, |el| {
                 el.when_some(collapsed_hint, |el, hint| {
                     el.child(div().text_xs().text_color(c.muted.opacity(0.45)).child("·"))

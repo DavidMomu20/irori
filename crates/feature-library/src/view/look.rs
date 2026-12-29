@@ -11,6 +11,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, Size, StyledExt as _, h_flex, v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Anchor, AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div, rems,
@@ -234,6 +235,8 @@ pub(super) struct TabLookState {
     pub(super) focus_sidebar_mode: FocusSidebarMode,
     pub(super) focus_max_columns: usize,
     pub(super) grid_width: f32,
+    /// Covers on a row now, which may be more than the size alone gives.
+    pub(super) grid_columns: usize,
     pub(super) tile_rem: f32,
     pub(super) rem_px: f32,
 }
@@ -307,6 +310,7 @@ impl LibraryView {
             self.look_tab
         };
         let (layout_icon, layout_name) = display_mode_button(layout);
+        let compact = self.in_title_bar && self.title_compact;
 
         Popover::new("library-look-popover")
             .anchor(Anchor::TopRight)
@@ -327,7 +331,9 @@ impl LibraryView {
                     .outline()
                     .rounded_full()
                     .icon(layout_icon)
-                    .label(layout_name)
+                    .accessibility_label(layout_name.clone())
+                    .when(compact, |b| b.w_auto().px_2())
+                    .when(!compact, |b| b.label(layout_name))
                     .dropdown_caret(true)
                     .tooltip(t("library.look.tooltip")),
             )
@@ -539,6 +545,7 @@ fn tab_state_for(
                 focus_cover_size: lib.focus_cover_size,
                 focus_sidebar_mode: lib.focus_sidebar_mode,
                 focus_max_columns,
+                grid_columns: lib.frame.metrics.columns,
                 grid_width: (body_rem - 2. * crate::grid::EDGE_REM).max(0.),
                 tile_rem: lib.tile_rem,
                 rem_px,
@@ -553,6 +560,7 @@ fn tab_state_for(
             focus_cover_size: ui.library_focus_cover_size,
             focus_sidebar_mode: ui.library_focus_sidebar_mode,
             focus_max_columns: 3,
+            grid_columns: 1,
             grid_width: 0.,
             tile_rem: ui.tile_size,
             rem_px,

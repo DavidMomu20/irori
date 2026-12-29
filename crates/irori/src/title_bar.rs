@@ -300,6 +300,15 @@ fn brand_rail(
     }
 }
 
+/// The keys that open the command palette.
+fn palette_shortcut() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "⌘K"
+    } else {
+        "Ctrl+K"
+    }
+}
+
 /// The command-palette trigger pill centred over the content area: left search
 /// icon and right shortcut badge (`Ctrl+K` / `⌘K`) without placeholder text.
 fn search_pill(
@@ -316,11 +325,7 @@ fn search_pill(
     let pill_hover_border = c.border.opacity(0.85);
     let kbd_border = c.border.opacity(0.35);
     let (muted, hover_fg) = (c.muted, c.fg);
-    let shortcut = if cfg!(target_os = "macos") {
-        "⌘K"
-    } else {
-        "Ctrl+K"
-    };
+    let shortcut = palette_shortcut();
 
     h_flex()
         .id("open-palette")
@@ -381,6 +386,29 @@ fn search_pill(
         .into_any_element()
 }
 
+/// The palette as one icon, beside a page's own search field.
+fn palette_icon_button(
+    open_palette: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let shortcut = palette_shortcut();
+    let tip = format!("{} ({shortcut})", t("shell.search.placeholder"));
+    div()
+        .relative()
+        .flex_shrink_0()
+        .child(nav_icon_button(
+            "open-palette",
+            IconName::Command,
+            1.05,
+            tip.into(),
+            true,
+            open_palette,
+            cx,
+        ))
+        .child(irori_ui::tour::mark(irori_ui::tour::anchors::PALETTE))
+        .into_any_element()
+}
+
 fn viewer_mode_pill(compact: bool, cx: &App) -> AnyElement {
     let c = UiColors::of(cx);
     let dark = cx.theme().mode.is_dark();
@@ -427,13 +455,16 @@ fn viewer_mode_pill(compact: bool, cx: &App) -> AnyElement {
 /// centred over the content area regardless of how wide the playing pill or
 /// downloads pill becomes. In narrow windows the tracks share the bar and the
 /// search pill shortens instead of overlapping the status group.
+///
+/// With `tools` (the library's tabs and tools), those take the middle and the
+/// palette becomes one icon.
 pub(crate) fn content(
     window: &Window,
     cx: &mut App,
     rail: RailConfig,
     on_toggle_sidebar: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     open_palette: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    media: Option<AnyElement>,
+    [tools, media]: [Option<AnyElement>; 2],
     downloads: AnyElement,
 ) -> AnyElement {
     let nav = navigator(cx).read(cx);
@@ -445,6 +476,7 @@ pub(crate) fn content(
     let playing = crate::playing::pill(cx);
     let rem_px = f32::from(window.rem_size());
     let compact = f32::from(irori_ui::style::visible_size(window).width) < 75. * rem_px;
+    let has_tools = tools.is_some();
     let rail_el = rail.show.then(|| {
         let width = brand_rail_width(rail.collapsed, rail.left_inset_px, rem_px);
         brand_rail(rail.collapsed, width, on_toggle_sidebar, cx)
@@ -468,7 +500,7 @@ pub(crate) fn content(
                 .child(
                     h_flex()
                         .debug_selector(|| "title-bar-nav".into())
-                        .flex_1()
+                        .when_else(has_tools, |d| d.flex_shrink_0(), |d| d.flex_1())
                         .min_w_0()
                         .items_center()
                         .gap_0p5()
@@ -507,19 +539,24 @@ pub(crate) fn content(
                             )
                         }),
                 )
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_center()
-                        .justify_center()
-                        .when(!onboarding, |d| d.child(search_pill(open_palette, cx))),
-                )
+                .map(|row| match tools {
+                    Some(tools) => row
+                        .child(tools)
+                        .child(palette_icon_button(open_palette, cx)),
+                    None => row.child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_center()
+                            .justify_center()
+                            .when(!onboarding, |d| d.child(search_pill(open_palette, cx))),
+                    ),
+                })
                 .child(
                     h_flex()
                         .id("title-bar-status")
                         .debug_selector(|| "title-bar-status".into())
-                        .flex_1()
+                        .when_else(has_tools, |d| d.flex_shrink_0(), |d| d.flex_1())
                         .min_w_0()
                         .items_center()
                         .gap_1p5()

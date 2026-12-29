@@ -419,3 +419,42 @@ fn ultrawide_list_uses_spare_space_without_expanding_the_action_buttons() {
     assert!((used / 176. - 0.61).abs() < 0.001);
     assert_eq!(list_widths(32., shown), LIST_COLUMNS);
 }
+
+#[test]
+fn short_windows_show_two_whole_rows_of_covers() {
+    let fit = |w, h| {
+        grid_metrics_fitting(
+            w,
+            h,
+            11.0,
+            Density::Comfortable,
+            CoverCaption::Full,
+            CoverShape::Portrait,
+        )
+    };
+    // The library beside the sidebar of a 1280x800 window.
+    let short = fit(54.0, 34.0);
+    let whole = 2.0 * short.row_rem - short.gap_rem;
+    assert!(whole <= 34.0 + 1e-3, "{short:?}");
+    assert!(short.tile_rem >= MIN_TILE_REM);
+    let used = short.tile_rem * short.columns as f32 + GAP_REM * (short.columns as f32 - 1.0);
+    assert!((used - 54.0).abs() < 1e-3, "covers fill the row: {short:?}");
+    // Tall windows keep the plain layout.
+    assert_eq!(fit(90.0, 52.0), grid_metrics(90.0, 11.0));
+    // Too short for two rows: one whole cover instead.
+    let tiny = fit(45.0, 22.0);
+    assert!(tiny.row_rem - tiny.gap_rem <= 22.0 + 1e-3);
+    // Far too short: the width alone decides.
+    assert_eq!(fit(45.0, 6.0), grid_metrics(45.0, 11.0));
+}
+
+#[test]
+fn the_slim_strip_fills_its_row() {
+    let widths = top_strip_widths(8, 54.0);
+    assert_eq!(widths.len(), 4);
+    let used: f32 = widths.iter().sum::<f32>() + TOP_STRIP_GAP_REM * 3.0;
+    assert!((used - 54.0).abs() < 1e-3);
+    assert_eq!(top_strip_widths(2, 54.0).len(), 2);
+    assert_eq!(top_strip_widths(8, 8.0), vec![8.0]);
+    assert!(top_strip_widths(0, 54.0).is_empty());
+}

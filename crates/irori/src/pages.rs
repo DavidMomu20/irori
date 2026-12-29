@@ -125,6 +125,11 @@ fn clear_store_auxiliary_caches(window: &mut Window, cx: &mut App) {
 }
 
 impl Pages {
+    /// The library, once it was shown.
+    pub fn library(&self) -> Option<&Entity<irori_library::LibraryView>> {
+        self.library.as_ref()
+    }
+
     pub fn view<V: 'static>(
         &mut self,
         route: &Route,

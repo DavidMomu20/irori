@@ -108,6 +108,7 @@ impl LibraryView {
         let card_height_rem = self.frame.top_card_height_rem;
         let collapsed = self.ui_prefs.library_top_collapsed;
         let in_recent = kind == TopKind::ContinuePlaying;
+        let strip = self.frame.top_strip;
         let single = card_widths.len() == 1;
         let cards: Vec<AnyElement> = if collapsed {
             Vec::new()
@@ -117,6 +118,9 @@ impl LibraryView {
                 .zip(card_widths.iter())
                 .enumerate()
                 .map(|(ix, (g, &width_rem))| {
+                    if strip {
+                        return self.render_strip_item(g, in_recent, width_rem, window, cx);
+                    }
                     let featured = single || (in_recent && ix == 0);
                     self.render_card(
                         g,
@@ -176,7 +180,11 @@ impl LibraryView {
                         .items_start()
                         .pt(rems(grid::ROW_INSET_REM))
                         .px(rems(grid::EDGE_REM))
-                        .gap(rems(grid::GAP_REM))
+                        .gap(rems(if strip {
+                            grid::TOP_STRIP_GAP_REM
+                        } else {
+                            grid::GAP_REM
+                        }))
                         .children(cards),
                 )
             })

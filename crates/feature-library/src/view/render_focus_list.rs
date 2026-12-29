@@ -99,25 +99,31 @@ impl LibraryView {
     /// Discovery and display controls (icon-only "Surprise me" + Display studio popover).
     pub(super) fn render_display_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = UiColors::of(cx);
+        // An open search field in a short title bar leaves the tabs its room.
+        let searching_tight = self.in_title_bar
+            && self.title_compact
+            && (self.search_open || !self.filters.read(cx).filter().query.is_empty());
         h_flex()
             .flex_shrink_0()
             .items_center()
             .gap_1p5()
-            .child(
-                Button::new("library-random")
-                    .debug_selector(|| "library-random-trigger".into())
-                    .small()
-                    .ghost()
-                    .rounded_full()
-                    .text_color(c.muted)
-                    .icon(IconName::Dices)
-                    .accessibility_label(t("library.random.button"))
-                    .tooltip(t("library.random.tooltip"))
-                    .on_click(|_, window, cx| {
-                        crate::dialogs::shuffle::open_shuffle_dialog(window, cx)
-                    }),
-            )
-            .child(div().w(px(1.)).h(rems(0.95)).mx_0p5().bg(c.hairline))
+            .when(!searching_tight, |row| {
+                row.child(
+                    Button::new("library-random")
+                        .debug_selector(|| "library-random-trigger".into())
+                        .small()
+                        .ghost()
+                        .rounded_full()
+                        .text_color(c.muted)
+                        .icon(IconName::Dices)
+                        .accessibility_label(t("library.random.button"))
+                        .tooltip(t("library.random.tooltip"))
+                        .on_click(|_, window, cx| {
+                            crate::dialogs::shuffle::open_shuffle_dialog(window, cx)
+                        }),
+                )
+                .child(div().w(px(1.)).h(rems(0.95)).mx_0p5().bg(c.hairline))
+            })
             .child(self.render_look_popover(cx))
             .into_any_element()
     }

@@ -4,8 +4,10 @@ mod actions;
 pub(crate) mod art_fetch;
 pub(crate) mod bulk;
 mod continue_card;
+mod continue_strip;
 pub(crate) mod details;
 mod empty;
+mod fit;
 mod frame;
 mod gamepad_nav;
 mod group_heading;
@@ -25,8 +27,10 @@ mod search_help;
 pub(crate) mod sort;
 pub(crate) mod tabs_manager;
 mod tile_overlays;
+mod title_toolbar;
 mod toolbar;
 mod toolbar_actions;
+mod toolbar_details;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -52,7 +56,6 @@ use irori_core::settings::{
 };
 use irori_core::{GameId, GameInfo, GameStatus, Runner, StatusKind};
 use irori_ui::components::EmptyState;
-use irori_ui::focus_zones as fz;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
@@ -62,15 +65,12 @@ use crate::commands::GameState;
 use crate::filter::{self, FilteredGames, Grouping, ViewFilter};
 use crate::filters_panel::{FilterModel, FiltersPanel, set_active_filters};
 use crate::grid::{self, Move};
-use crate::layouts;
 use crate::top::TopCache;
 use crate::{
     ActivateSelected, EndSelection, ExtendDown, ExtendFirst, ExtendLast, ExtendLeft,
-    ExtendPageDown, ExtendPageUp, ExtendRight, ExtendUp, FocusSearch, GRID_CONTEXT,
-    LIBRARY_CONTEXT, LibraryEvent, NextLibraryView, OpenSelected, PickFocused, RemovePicked,
-    SelectAllGames, SelectDown, SelectFirst, SelectLast, SelectLeft, SelectPageDown, SelectPageUp,
-    SelectRight, SelectUp, ShowFocus, ShowGrid, ShowList, ToggleDrawer, ToggleHiddenGames,
-    ToggleModeGroups, ToggleStatusGroups,
+    ExtendPageDown, ExtendPageUp, ExtendRight, ExtendUp, GRID_CONTEXT, LIBRARY_CONTEXT,
+    LibraryEvent, OpenSelected, PickFocused, RemovePicked, SelectAllGames, SelectDown, SelectFirst,
+    SelectLast, SelectLeft, SelectPageDown, SelectPageUp, SelectRight, SelectUp, ToggleDrawer,
 };
 use irori_ui::art::{GRID_IMAGE_BUDGET_BYTES, LruImageCache};
 
@@ -160,6 +160,12 @@ pub struct LibraryView {
     selection: crate::selection::Selection,
     /// What the bulk bar offers for the picks, worked out once per change.
     bulk: bulk::BulkCache,
+    /// The window's title bar shows the tabs and tools (`title_toolbar.rs`).
+    in_title_bar: bool,
+    /// The title bar is short of room for words beside the icons.
+    title_compact: bool,
+    /// The title bar already worked out this frame.
+    frame_prepared: bool,
     /// The toolbar held over the list, measured.
     toolbar: toolbar::ListToolbar,
     rom_setup: quick::RomSetup,
@@ -374,6 +380,9 @@ impl LibraryView {
             panels: panel::Panels::new(ui.library_drawer_width),
             backdrop_history: Default::default(),
             scroll_pending: false,
+            in_title_bar: false,
+            title_compact: false,
+            frame_prepared: false,
             toolbar: Default::default(),
             rom_setup: Default::default(),
             header_scrolled: false,
@@ -721,7 +730,7 @@ impl LibraryView {
     /// Whether the top Hero collapsible eyebrow (`Continue playing` /
     /// `Favorites`) exists above the toolbar as its own focus band.
     pub(super) fn has_separate_header_band(&self) -> bool {
-        self.frame.toolbar_in_list
+        self.frame.top.is_some() && !self.frame.games.is_empty()
     }
 
     fn render_header(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -751,8 +760,18 @@ impl LibraryView {
         }
 
         let filter = self.filters.read(cx).filter().clone();
-        let compact = self.is_compact_toolbar(window);
-        let actions = self.render_header_actions(compact, cx);
+        let toolbar = if self.in_title_bar {
+            let details = self.render_toolbar_details(&filter, cx);
+            if details.is_none() && steam_band.is_none() {
+                self.header_scrolled = false;
+                return None;
+            }
+            details
+        } else {
+            let compact = self.is_compact_toolbar(window);
+            let actions = self.render_header_actions(compact, cx);
+            Some(self.render_toolbar_block(&filter, Some(actions), window, cx))
+        };
 
         let is_focus = self.layout == LibraryLayout::Focus;
         let scrolled = !is_focus && self.scroll.offset().y < px(-1.);
@@ -782,7 +801,7 @@ impl LibraryView {
                 .border_b_1()
                 .border_color(band_border)
                 .children(steam_band)
-                .child(self.render_toolbar_block(&filter, Some(actions), window, cx))
+                .children(toolbar)
                 .child(irori_ui::tour::mark(
                     irori_ui::tour::anchors::LIBRARY_HEADER,
                 ))
@@ -1126,7 +1145,9 @@ impl Render for LibraryView {
         if self.language.changed() {
             self.search_placeholder_applied = None;
         }
-        self.prepare_frame(window, cx);
+        if !std::mem::take(&mut self.frame_prepared) {
+            self.prepare_frame(window, cx);
+        }
         self.ensure_grid_selection(window, cx);
         self.sync_panel(window, cx);
         self.maybe_push_artwork_fill_toast(window, cx);
@@ -1159,42 +1180,11 @@ impl Render for LibraryView {
         if backdrop.is_none() && focus_backdrop.is_none() {
             irori_ui::surface::set_backdrop_path(None, cx);
         }
-        v_flex()
-            .id("library")
+        self.with_library_actions(v_flex().id("library"), cx)
             .relative()
             .children(backdrop)
             .key_context(LIBRARY_CONTEXT)
             .track_focus(&self.focus_handle)
-            .on_action(cx.listener(|this, _: &ShowGrid, w, cx| {
-                this.on_show_layout(LibraryLayout::Grid, w, cx)
-            }))
-            .on_action(cx.listener(|this, _: &ShowList, w, cx| {
-                this.on_show_layout(LibraryLayout::List, w, cx)
-            }))
-            .on_action(cx.listener(|this, _: &ShowFocus, w, cx| {
-                this.on_show_layout(LibraryLayout::Focus, w, cx)
-            }))
-            .on_action(cx.listener(|this, _: &NextLibraryView, w, cx| {
-                this.on_show_layout(layouts::next_layout(this.layout), w, cx)
-            }))
-            .on_action(cx.listener(|this, _: &FocusSearch, w, cx| this.focus_search(w, cx)))
-            .on_action(cx.listener(|this, _: &fz::FocusSearch, w, cx| this.focus_search(w, cx)))
-            .on_action(
-                cx.listener(|this, _: &ToggleStatusGroups, _, cx| this.toggle_status_groups(cx)),
-            )
-            .on_action(cx.listener(|this, _: &ToggleModeGroups, _, cx| this.toggle_mode_groups(cx)))
-            .on_action(cx.listener(|_, _: &crate::ToggleAmbientMute, _, cx| {
-                irori_ui::ambient_media::toggle_mute(cx)
-            }))
-            .on_action(cx.listener(|this, _: &ToggleHiddenGames, window, cx| {
-                crate::toggle_hidden_mode(this.filters.clone(), window, cx)
-            }))
-            .when(self.ui_prefs.library_quick_controls, |el| {
-                el.on_action(
-                    cx.listener(|this, _: &fz::PrevTab, w, cx| this.step_view_tab(-1, w, cx)),
-                )
-                .on_action(cx.listener(|this, _: &fz::NextTab, w, cx| this.step_view_tab(1, w, cx)))
-            })
             .when(cfg!(all(windows, not(test))), |el| {
                 el.on_mouse_move(|_, _, cx| helpers::warm_surprise_me(cx))
                     .capture_key_down(|_, _, cx| helpers::warm_surprise_me(cx))

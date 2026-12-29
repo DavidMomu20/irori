@@ -4167,7 +4167,7 @@ fn scrolling_up_at_top_in_list_view_keeps_toolbar_above_column_headers(cx: &mut 
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                         Default::default(),
-                        size(px(1280.), px(450.)),
+                        size(px(1280.), px(340.)),
                     ))),
                     ..Default::default()
                 },
@@ -5959,4 +5959,117 @@ fn cards_tab_hides_physical_media_toggle_without_emulated_games(cx: &mut TestApp
         vcx.debug_bounds("look-physical-media-row").is_none(),
         "non-emulation libraries should not show the physical media toggle"
     );
+}
+
+/// A title bar with the library's tools in it, over the library.
+struct TitleBarHost {
+    library: Entity<LibraryView>,
+    bar_presses: usize,
+}
+
+impl gpui_kit::Render for TitleBarHost {
+    fn render(
+        &mut self,
+        window: &mut gpui_kit::Window,
+        cx: &mut gpui_kit::Context<Self>,
+    ) -> impl gpui_kit::IntoElement {
+        use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, div};
+        let compact = irori_ui::style::visible_size(window).width < px(1476.);
+        let tools = self
+            .library
+            .update(cx, |v, cx| v.render_title_toolbar(compact, window, cx));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .id("bar")
+                    .flex()
+                    .w_full()
+                    .h(px(46.))
+                    .on_mouse_down(
+                        gpui_kit::MouseButton::Left,
+                        cx.listener(|this, _, _, _| this.bar_presses += 1),
+                    )
+                    .child(tools),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(self.library.clone()),
+            )
+    }
+}
+
+#[gpui_kit::test]
+fn the_title_bar_holds_the_tools_once_and_still_drags_the_window(cx: &mut TestAppContext) {
+    let _backend = start(cx);
+    for (width, height) in [(1920., 1080.), (960., 600.)] {
+        let mut view = None;
+        let window = cx
+            .update(|cx| {
+                gpui_kit::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            Default::default(),
+                            size(px(width), px(height)),
+                        ))),
+                        ..Default::default()
+                    },
+                    cx,
+                    |window, cx| {
+                        let library = cx.new(|cx| LibraryView::new(window, cx));
+                        view = Some(library.clone());
+                        cx.new(|_| TitleBarHost {
+                            library,
+                            bar_presses: 0,
+                        })
+                    },
+                )
+            })
+            .expect("window opens");
+        let (window, host) = window;
+        cx.run_until_parked();
+        let mut vcx = gpui_kit::VisualTestContext::from_window(window, cx);
+        let bar = vcx
+            .debug_bounds("library-title-toolbar")
+            .expect("tools in the title bar");
+        assert!(
+            vcx.debug_bounds("library-list-toolbar").is_none(),
+            "the tools must not show a second time over the covers"
+        );
+        for selector in ["library-filters-trigger", "library-search-trigger"] {
+            let b = vcx.debug_bounds(selector).expect(selector);
+            assert!(
+                b.left() >= bar.left() && b.right() <= bar.right() && b.bottom() <= bar.bottom(),
+                "{selector} leaves the bar at {width}: {b:?} in {bar:?}"
+            );
+        }
+        let filters = vcx
+            .debug_bounds("library-filters-trigger")
+            .expect("filters");
+        let tools = vcx.debug_bounds("library-toolbar-tools").expect("tools");
+        let presses =
+            |cx: &mut gpui_kit::VisualTestContext| cx.update(|_, cx| host.read(cx).bar_presses);
+        if width > 1900. {
+            let gap = gpui_kit::point((filters.right() + tools.left()) / 2., bar.center().y);
+            vcx.simulate_click(gap, Default::default());
+            assert_eq!(presses(&mut vcx), 1, "the empty part must reach the bar");
+        }
+        let before = presses(&mut vcx);
+        let search = vcx
+            .debug_bounds("library-search-trigger")
+            .expect("search trigger");
+        vcx.simulate_click(search.center(), Default::default());
+        assert_eq!(
+            presses(&mut vcx),
+            before,
+            "a control must not drag the window"
+        );
+        let library = view.expect("library view");
+        vcx.update(|_, cx| library.update(cx, |v, cx| v.leave_title_bar(cx)));
+    }
 }

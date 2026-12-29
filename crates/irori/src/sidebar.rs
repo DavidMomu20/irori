@@ -24,6 +24,9 @@ use irori_ui::theme::UiColors;
 /// Windows narrower than this (in rem; 1088 px at the default text size)
 /// collapse the sidebar so the page keeps room for its content.
 pub(crate) const NARROW_WINDOW_REM: f32 = 68.;
+/// Window width, in rem, under which the library's Focus view gets the
+/// room of the full sidebar.
+pub(crate) const NARROW_FOCUS_REM: f32 = 89.;
 /// Width of the expanded and collapsed sidebar (247.5 px at the 18 px desktop base).
 pub(crate) const WIDTH_REM: f32 = 13.75;
 pub(crate) const COLLAPSED_REM: f32 = 4.25;
@@ -398,19 +401,14 @@ pub(crate) fn footer(collapsed: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// The way into Big Picture: a full-width warm-ember frosted button with the controller glyph.
+/// The way into Big Picture: a full-width outlined button with the ember controller glyph.
 pub(crate) fn big_picture_button(collapsed: bool, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let dark = theme.mode.is_dark();
     let palette = SidebarPalette::new(cx);
     let primary = theme.primary;
-    let fill = gpui_kit::linear_gradient(
-        135.,
-        gpui_kit::linear_color_stop(primary.opacity(if dark { 0.22 } else { 0.16 }), 0.),
-        gpui_kit::linear_color_stop(primary.opacity(if dark { 0.08 } else { 0.06 }), 1.),
-    );
-    let hover_bg = primary.opacity(if dark { 0.26 } else { 0.20 });
-    let border = primary.opacity(if dark { 0.36 } else { 0.32 });
+    let hover_bg = primary.opacity(if dark { 0.16 } else { 0.12 });
+    let border = irori_ui::surface::hairline_strong(cx);
     let hover_border = primary.opacity(0.65);
     let tooltip = t("shell.nav.big_picture_tooltip");
     h_flex()
@@ -431,7 +429,6 @@ pub(crate) fn big_picture_button(collapsed: bool, cx: &App) -> AnyElement {
         .rounded_full()
         .border_1()
         .border_color(border)
-        .bg(fill)
         .text_color(palette.selected_text)
         .font_semibold()
         .cursor_pointer()

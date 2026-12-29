@@ -42,36 +42,26 @@ impl LibraryView {
         (width_px / rem_px) < 52.0
     }
 
-    /// Right-aligned library utilities: optional narrowed count when search or
-    /// extra filters narrow the active tab, ghost Refresh, and unified `+ Add ▾`
-    /// dropdown pill (collapsing to `+ ▾` when `compact`).
-    pub(super) fn render_header_actions(
+    /// "{shown} of {total}" while a search or filters narrow the view.
+    fn narrowed_label(
         &self,
         compact: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let (total, refreshing, user) = {
-            let lib = models(cx).library.read(cx);
-            (lib.snapshot.len(), lib.refreshing, lib.user.clone())
-        };
+        total: usize,
+        user: &irori_services::UserData,
+        cx: &Context<Self>,
+    ) -> Option<SharedString> {
         let shown = self.frame.games.len();
         let filter = self.filters.read(cx).filter().clone();
-        // Installing from GOG offline installers needs the GOG library.
-        let gog_signed_in = models(cx)
-            .accounts
-            .read(cx)
-            .users
-            .get(&Runner::Gog)
-            .is_some_and(Option::is_some);
-        let col_tabs = crate::views::all_collection_tabs(&user);
+        let col_tabs = crate::views::all_collection_tabs(user);
         let active_tab =
             crate::chips::active_tab_for_collections(&filter, self.active_tab.as_ref(), &col_tabs);
-        let extra_chips = crate::chips::active_filter_chips(&filter, active_tab.as_ref(), &user);
+        let extra_chips = crate::chips::active_filter_chips(&filter, active_tab.as_ref(), user);
         let has_query = !filter.query.trim().is_empty();
         // Never repeat the count already displayed on the active collection tab.
         // Only show a compact "{shown} of {total}" counter when search or extra
         // filters actually narrow the current view.
-        let narrowed_label = (total > 0 && (has_query || !extra_chips.is_empty())).then(|| {
+        let room = !(self.in_title_bar && compact);
+        (room && total > 0 && (has_query || !extra_chips.is_empty())).then(|| {
             let counts = &self.frame.chip_counts;
             let tab_total = active_tab
                 .as_ref()
@@ -95,7 +85,29 @@ impl LibraryView {
                     ("total", &tab_total.to_string()),
                 ],
             )
-        });
+        })
+    }
+
+    /// Right-aligned library utilities: optional narrowed count when search or
+    /// extra filters narrow the active tab, ghost Refresh, and unified `+ Add ▾`
+    /// dropdown pill (collapsing to `+ ▾` when `compact`).
+    pub(super) fn render_header_actions(
+        &self,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (total, refreshing, user) = {
+            let lib = models(cx).library.read(cx);
+            (lib.snapshot.len(), lib.refreshing, lib.user.clone())
+        };
+        // Installing from GOG offline installers needs the GOG library.
+        let gog_signed_in = models(cx)
+            .accounts
+            .read(cx)
+            .users
+            .get(&Runner::Gog)
+            .is_some_and(Option::is_some);
+        let narrowed_label = self.narrowed_label(compact, total, &user, cx);
 
         let c = UiColors::of(cx);
         let magenta = cx.theme().magenta;

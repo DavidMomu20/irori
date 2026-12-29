@@ -79,6 +79,8 @@ pub(super) struct Frame {
     pub(super) top_card_widths: Vec<f32>,
     /// Shared height (in rem) for the "Continue playing" cards.
     pub(super) top_card_height_rem: f32,
+    /// The top row is the slim strip of short windows.
+    pub(super) top_strip: bool,
     pub(super) stores: Vec<Runner>,
     /// Total installed games in the snapshot (cached per revision).
     pub(super) installed_count: usize,
@@ -114,6 +116,7 @@ impl Default for Frame {
             top: None,
             top_card_widths: Vec::new(),
             top_card_height_rem: grid::TOP_CARD_MIN_HEIGHT_REM,
+            top_strip: false,
             stores: Vec::new(),
             installed_count: 0,
             heading: SharedString::default(),
@@ -313,33 +316,28 @@ impl LibraryView {
             LibraryLayout::Focus => self.ui_prefs.focus_cover_caption(),
             _ => self.ui_prefs.cover_caption,
         };
+        let (top_strip, top_card_widths, top_card_height_rem) =
+            self.top_row_metrics(top.as_ref(), available, height / rem);
         let mut metrics = match self.layout {
             LibraryLayout::Focus => {
                 grid::focus_metrics_at(available, focus_tile, self.density, caption)
             }
-            _ => grid::grid_metrics_shaped(
+            _ => self.cover_metrics(
                 available,
-                self.tile_rem,
-                self.density,
-                caption,
-                self.cover_shape,
+                height / rem - self.above_covers_rem(top.is_some(), top_card_height_rem, rem),
             ),
         };
         metrics.list_row_rem = grid::list_row_rem(self.list_row_size, self.density);
         metrics.focus_list_row_rem = grid::focus_list_row_rem(self.density);
-        let (top_card_widths, top_card_height_rem) = match &top {
-            Some((kind, games)) => {
-                grid::top_card_widths_for(games.len(), available, *kind == TopKind::ContinuePlaying)
-            }
-            None => (Vec::new(), grid::TOP_CARD_MIN_HEIGHT_REM),
-        };
         let installed_count = *self.installed_count.get(&snapshot, |lib| {
             lib.games.iter().filter(|g| g.is_installed).count()
         });
         // The top row isn't filtered, so the controls that filter sit under
         // it; without one (or with nothing to show) they stay in the header.
-        let toolbar_in_list = top.is_some() && !games.is_empty();
-        let toolbar_height = self.toolbar_height(rem);
+        // The window's title bar may hold them instead (`title_toolbar.rs`).
+        let toolbar_in_list = top.is_some() && !games.is_empty() && !self.in_title_bar;
+        let lead_gap = self.needs_lead_gap(top.is_some());
+        let toolbar_height = self.lead_or_toolbar_height(lead_gap, rem);
 
         let top_collapsed = self.ui_prefs.library_top_collapsed;
         let quick_controls = self.ui_prefs.library_quick_controls;
@@ -356,7 +354,7 @@ impl LibraryView {
             metrics,
             rem,
             width,
-            toolbar: if toolbar_in_list {
+            toolbar: if toolbar_in_list || lead_gap {
                 f32::from(toolbar_height).round() as u32
             } else {
                 0
@@ -368,6 +366,9 @@ impl LibraryView {
         let had_frame = self.frame.key.is_some();
         if self.frame.key.as_ref() != Some(&key) {
             let mut items = Vec::new();
+            if lead_gap {
+                items.push(Item::Toolbar);
+            }
             if top.is_some() {
                 items.push(Item::Top);
                 if toolbar_in_list {
@@ -435,6 +436,7 @@ impl LibraryView {
         self.frame.top = top;
         self.frame.top_card_widths = top_card_widths;
         self.frame.top_card_height_rem = top_card_height_rem;
+        self.frame.top_strip = top_strip;
         self.frame.installed_count = installed_count;
         self.frame.toolbar_in_list = toolbar_in_list;
         if had_frame && toolbar_in_list != prev_toolbar_in_list && self.look_open {
@@ -728,8 +730,8 @@ pub(super) fn item_rem(
     metrics: &GridMetrics,
 ) -> f32 {
     match item {
-        Item::Top if top_collapsed => grid::TOP_EYEBROW_REM + 0.35,
-        Item::Top => grid::TOP_EYEBROW_REM + grid::ROW_INSET_REM + top_card_height_rem + 0.65,
+        Item::Top if top_collapsed => grid::TOP_COLLAPSED_REM,
+        Item::Top => grid::top_row_rem(top_card_height_rem),
         Item::Heading | Item::GroupHeading(_) => grid::HEADING_REM,
         Item::Toolbar => toolbar::TOOLBAR_REM,
         Item::ListHeader => 2.25,

@@ -51,7 +51,6 @@ struct ViewTabSpec {
     tint: Option<Hsla>,
     selected: bool,
     selected_bg_alpha: f32,
-    selected_border_alpha: f32,
     count: Option<usize>,
     trailing: Option<AnyElement>,
     menu: TabMenuFn,
@@ -131,7 +130,7 @@ fn render_view_tab_pill(
             .line_height(rems(1.))
             .font_medium()
             .text_color(if spec.selected {
-                tone_fg.opacity(0.85)
+                c.muted
             } else {
                 c.muted.opacity(0.75)
             })
@@ -169,8 +168,8 @@ fn render_view_tab_pill(
         .text_xs()
         .map(|el| {
             if spec.selected {
-                el.border_color(tone.opacity(spec.selected_border_alpha))
-                    .text_color(tone_fg)
+                el.border_color(irori_ui::surface::hairline_strong(cx))
+                    .text_color(c.fg)
                     .font_semibold()
             } else {
                 let hover_bg = irori_ui::surface::hover_wash(cx);
@@ -235,7 +234,10 @@ fn render_view_tab_pill(
         spec.id,
         pill,
         spec.selected,
-        tone.opacity(spec.selected_bg_alpha),
+        match spec.tint {
+            Some(tint) => tint.opacity(spec.selected_bg_alpha),
+            None => c.fg.opacity(0.10),
+        },
     )
 }
 
@@ -263,7 +265,6 @@ fn manual_collection_tab_spec(
         tint,
         selected,
         selected_bg_alpha: 0.18,
-        selected_border_alpha: 0.68,
         count: Some(count),
         trailing: None,
     }
@@ -414,7 +415,6 @@ impl LibraryView {
                             tint: None,
                             selected,
                             selected_bg_alpha: 0.16,
-                            selected_border_alpha: 0.65,
                             count: self.frame.chip_counts.preset(preset),
                             trailing: None,
                         });
@@ -484,7 +484,6 @@ impl LibraryView {
                                 tint,
                                 selected,
                                 selected_bg_alpha: 0.18,
-                                selected_border_alpha: 0.68,
                                 count: Some(count),
                                 trailing,
                                 menu: Box::new(col_menu()),
@@ -573,10 +572,17 @@ impl LibraryView {
 
         h_flex()
             .rounded_full()
-            .p_1()
-            .border_1()
-            .border_color(c.hairline)
-            .bg(c.bg.opacity(0.72))
+            // The title bar is a frame already, and drags the window beneath.
+            .when_else(
+                self.in_title_bar,
+                |el| el.occlude(),
+                |el| {
+                    el.p_1()
+                        .border_1()
+                        .border_color(c.hairline)
+                        .bg(c.bg.opacity(0.72))
+                },
+            )
             .relative()
             .min_w_0()
             .flex_shrink(1.)

@@ -102,6 +102,7 @@ impl AppShell {
     fn render_title_bar(
         &self,
         show_sidebar: bool,
+        tools: Option<AnyElement>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -139,7 +140,7 @@ impl AppShell {
             rail,
             on_toggle_sidebar,
             open_palette,
-            Some(self.media_pill.clone().into_any_element()),
+            [tools, Some(self.media_pill.clone().into_any_element())],
             self.downloads_pill.clone().into_any_element(),
         );
         if let Some(layout) = desktop {
@@ -421,6 +422,7 @@ impl Render for AppShell {
         } else {
             irori_ui::motion::rise_in(transition_key, content, PAGE_RISE_PX)
         };
+        let library_tools = self.library_tools(&route, window, cx);
         let modal_dim = irori_ui::theme::modal_dim(window, cx);
         // Big Picture has its own scrolling and no pointer to speak of.
         let middle_scroll =
@@ -500,7 +502,7 @@ impl Render for AppShell {
                 }
             }))
             .when(!fullscreen_mode, |this| {
-                this.child(self.render_title_bar(show_sidebar, window, cx))
+                this.child(self.render_title_bar(show_sidebar, library_tools, window, cx))
             })
             .child(
                 h_flex()

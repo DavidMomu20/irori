@@ -435,7 +435,7 @@ fn grid_steps(
         )
     };
     let current = metrics(tab_state.tile_rem);
-    let cols = current.columns;
+    let cols = tab_state.grid_columns;
     let step = |id: &'static str, label: SharedString, target: Option<usize>| {
         let view = view.clone();
         let gap = current.gap_rem;

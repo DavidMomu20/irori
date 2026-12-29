@@ -2,6 +2,7 @@
 
 mod actions;
 mod keyring_notice;
+mod library_tools;
 mod notices;
 mod render;
 #[cfg(test)]
@@ -610,10 +611,21 @@ impl AppShell {
         irori_ui::style::visible_size(window).width / window.rem_size() < sidebar::NARROW_WINDOW_REM
     }
 
+    /// Whether the library's Focus view, with its covers beside the game page,
+    /// needs the room of the full sidebar.
+    fn is_narrow_for_focus(window: &Window, cx: &App) -> bool {
+        *navigator(cx).read(cx).current() == Route::Library
+            && models(cx).settings.read(cx).app.ui.library_layout
+                == irori_core::settings::LibraryLayout::Focus
+            && irori_ui::style::visible_size(window).width / window.rem_size()
+                < sidebar::NARROW_FOCUS_REM
+    }
+
     /// Whether the sidebar should auto-collapse right now (narrow window or a
     /// route that carries its own inner navigation rail).
     pub(super) fn auto_collapse_sidebar(window: &Window, cx: &App) -> bool {
         Self::is_narrow(window)
+            || Self::is_narrow_for_focus(window, cx)
             || (sidebar::active_addon_page(cx).is_none()
                 && sidebar::route_has_inner_nav(navigator(cx).read(cx).current()))
     }
