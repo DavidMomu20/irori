@@ -73,7 +73,15 @@ impl GamePage {
             .unwrap_or(super::PAGE_DEFAULT_WIDTH_REM);
         let two_col = page >= super::info::TWO_COLUMN_REM;
         let side_w = super::side_column_rem(page);
-        let (bento, card_cols) = self.render_focus_bento(game, page, two_col, side_w, cx);
+        let railed = self.has_rail(window);
+        let (bento, card_cols) = self.render_focus_bento(
+            game,
+            page - 2. * self.body_pad_rem(page, window),
+            page,
+            two_col.then_some(side_w),
+            railed,
+            cx,
+        );
         let is_focus = self.panel == Some(super::GamePanel::Focus);
         let left_off = self.render_left_off_callout(game, cx);
         let about = self.render_about_card(game, window, cx);
@@ -93,7 +101,7 @@ impl GamePage {
             .w_full()
             .gap_5()
             .children(left_off)
-            .child(bento)
+            .children(bento)
             .children(about)
             .children(screenshots)
             .children(timeline)
@@ -122,7 +130,7 @@ impl GamePage {
             .debug_selector(|| "game-focus-body".into())
             .w_full()
             .flex_shrink_0()
-            .px(rems(super::page_pad_x_rem(page)))
+            .px(rems(self.body_pad_rem(page, window)))
             .pt_3()
             .when_else(has_hints, |d| d.pb_16(), |d| d.pb_8())
             .gap_5()
@@ -135,24 +143,33 @@ impl GamePage {
     fn render_focus_bento(
         &self,
         game: &Arc<GameInfo>,
+        mut content_w: f32,
         page_rem: f32,
-        two_col: bool,
-        side_w: f32,
+        side_w: Option<f32>,
+        railed: bool,
         cx: &mut Context<Self>,
-    ) -> (AnyElement, usize) {
+    ) -> (Option<AnyElement>, usize) {
         let show_ach = self.achievements.ready().is_some_and(|a| !a.is_empty());
-        let show_hltb =
-            DetailRow::HowLongToBeat.shown_in(&crate::detail_rows::effective_hidden(&self.id, cx));
-        let count = 1 + usize::from(show_ach) + usize::from(show_hltb);
-        let cols = if two_col {
+        // An empty card only takes room; the full page still offers the match.
+        let no_times = self.compat.ready().is_some() && !self.has_hltb_times();
+        let in_focus = self.panel == Some(super::GamePanel::Focus);
+        let show_hltb = DetailRow::HowLongToBeat
+            .shown_in(&crate::detail_rows::effective_hidden(&self.id, cx))
+            && (!railed || self.has_hltb_times())
+            && !(in_focus && no_times);
+        // The side column already says how long the game was played.
+        let count = usize::from(!railed) + usize::from(show_ach) + usize::from(show_hltb);
+        if count == 0 {
+            return (None, 2);
+        }
+        let cols = if side_w.is_some() {
             count
         } else if page_rem >= BENTO_TWO_COL_REM {
             count.min(2)
         } else {
             1
         };
-        let mut content_w = page_rem - 2. * super::page_pad_x_rem(page_rem);
-        if two_col {
+        if let Some(side_w) = side_w {
             content_w -= side_w + TRACK_GAP_REM;
         }
         let hltb_w = if cols == 2 && count % 2 == 1 {
@@ -161,7 +178,7 @@ impl GamePage {
             (content_w - TRACK_GAP_REM * (cols as f32 - 1.)) / cols.max(1) as f32
         };
         let cards: Vec<AnyElement> = [
-            Some(self.render_bento_playtime(cx)),
+            (!railed).then(|| self.render_bento_playtime(cx)),
             show_ach.then(|| self.render_bento_achievements(cx)),
             show_hltb.then(|| self.render_bento_hltb(game, hltb_w, cx)),
         ]
@@ -186,7 +203,8 @@ impl GamePage {
             .grid_cols(cols as u16)
             .gap_5()
             .children(cards);
-        (grid.into_any_element(), cols)
+        // Two cards or more set how many screenshots fit a row.
+        (Some(grid.into_any_element()), cols.max(2.min(count + 1)))
     }
 
     fn render_bento_playtime(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -226,20 +244,18 @@ impl GamePage {
         let capsules = h_flex()
             .w_full()
             .flex_wrap()
-            .gap_1p5()
+            .gap_x_6()
             .child(mini_capsule(
                 last_played,
                 t("game.info.last_played"),
                 pm,
                 tx,
-                cx,
             ))
             .child(mini_capsule(
                 sessions.into(),
                 t("game.panel.sessions"),
                 pm,
                 tx,
-                cx,
             ));
         let primary = UiColors::of(cx).primary;
         card(
@@ -534,28 +550,27 @@ impl GamePage {
         })
     }
 
-    /// `card_w`: the card's width in rem, which decides whether the
-    /// milestone capsules have room for their labels.
-    fn render_bento_hltb(
-        &self,
-        game: &Arc<GameInfo>,
-        card_w: f32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let (pm, tx) = (self.ink.panel_muted, self.ink.text);
-        let mins = models(cx).library.read(cx).playtime_minutes(&self.id);
-        let played_h = mins as f32 / 60.;
-        let compat_ready = self.compat.ready().is_some();
-        let h_ref = self
-            .compat
+    /// Whether HowLongToBeat has times for this game.
+    pub(super) fn has_hltb_times(&self) -> bool {
+        self.compat
             .ready()
-            .and_then(|c| c.how_long_to_beat.as_ref());
-        let wide = card_w >= HLTB_LABELS_MIN_REM;
-        let body = h_ref.and_then(|h| hltb_kpi_body(h, played_h, wide, self.ink.panel, pm, tx, cx));
-        let status = h_ref.and_then(|h| hltb_status_text(h, played_h));
+            .and_then(|c| c.how_long_to_beat.as_ref())
+            .is_some_and(|h| {
+                [h.main, h.main_extra, h.completionist]
+                    .into_iter()
+                    .flatten()
+                    .any(|hours| hours > 0.)
+            })
+    }
 
-        let edit_btn =
-            (compat_ready || matches!(self.compat, crate::load::Load::Failed(_))).then(|| {
+    /// Opens the dialog that matches the game with its HowLongToBeat page.
+    pub(super) fn hltb_edit_button(
+        &self,
+        game: &GameInfo,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::component::button::Button> {
+        (self.compat.ready().is_some() || matches!(self.compat, crate::load::Load::Failed(_))).then(
+            || {
                 let (page, id, title) =
                     (cx.entity().downgrade(), self.id.clone(), game.title.clone());
                 ghost_icon_btn(
@@ -578,7 +593,31 @@ impl GamePage {
                         );
                     },
                 )
-            });
+            },
+        )
+    }
+
+    /// `card_w`: the card's width in rem, which decides whether the
+    /// milestone capsules have room for their labels.
+    fn render_bento_hltb(
+        &self,
+        game: &Arc<GameInfo>,
+        card_w: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (pm, tx) = (self.ink.panel_muted, self.ink.text);
+        let mins = models(cx).library.read(cx).playtime_minutes(&self.id);
+        let played_h = mins as f32 / 60.;
+        let compat_ready = self.compat.ready().is_some();
+        let h_ref = self
+            .compat
+            .ready()
+            .and_then(|c| c.how_long_to_beat.as_ref());
+        let wide = card_w >= HLTB_LABELS_MIN_REM;
+        let body = h_ref.and_then(|h| hltb_kpi_body(h, played_h, wide, self.ink.panel, pm, tx, cx));
+        let status = h_ref.and_then(|h| hltb_status_text(h, played_h));
+
+        let edit_btn = self.hltb_edit_button(game, cx);
 
         let unplayed_target = h_ref.and_then(|h| {
             [

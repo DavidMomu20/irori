@@ -54,7 +54,7 @@ impl GamePage {
             )
     }
 
-    pub(super) fn page_menu_builder(
+    pub(in crate::page) fn page_menu_builder(
         &self,
         game: &GameInfo,
         use_anchor: bool,

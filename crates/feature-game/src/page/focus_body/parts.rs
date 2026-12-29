@@ -80,13 +80,12 @@ pub(super) fn card_header(
 }
 
 /// A card's headline value, in the same type on every card.
-pub(super) fn card_value(value: impl Into<SharedString>, color: Hsla, cx: &App) -> AnyElement {
+pub(super) fn card_value(value: impl Into<SharedString>, color: Hsla, _: &App) -> AnyElement {
     div()
         .min_w_0()
         .truncate()
         .text_lg()
-        .font_extrabold()
-        .font_family(cx.theme().mono_font_family.clone())
+        .font_semibold()
         .text_color(color)
         .child(value.into())
         .into_any_element()
@@ -142,9 +141,8 @@ pub(super) fn path_pill(
         .xsmall()
         .ghost()
         .rounded_full()
-        .flex_1()
         .min_w_0()
-        .icon(Icon::new(icon).xsmall().text_color(c.primary))
+        .icon(Icon::new(icon).xsmall().text_color(c.muted))
         .label(label_override.unwrap_or_else(|| shorten_install_path(path).into()))
         .tooltip(tip)
         .when(muted, |b| b.opacity(0.6))
@@ -154,6 +152,7 @@ pub(super) fn path_pill(
         .w_full()
         .min_w_0()
         .px_1()
+        .justify_between()
         .child(btn)
         .child(copy)
         .into_any_element()
@@ -207,29 +206,15 @@ pub(super) fn mini_capsule(
     label: SharedString,
     muted: Hsla,
     text: Hsla,
-    cx: &App,
 ) -> AnyElement {
-    let c = UiColors::of(cx);
-    let mono = cx.theme().mono_font_family.clone();
     between_row()
         .flex_1()
         .min_w(rems(8.5))
         .max_w_full()
         .h(rems(CAPSULE_ROW_REM))
         .gap_1p5()
-        .px_2p5()
-        .rounded(rems(0.6))
-        .bg(c.secondary.opacity(0.55))
-        .border_1()
-        .border_color(c.hairline)
-        .child(
-            div()
-                .flex_shrink_0()
-                .text_size(rems(0.66))
-                .text_color(muted)
-                .child(label),
-        )
-        .child(trunc_xs(value, text).font_bold().font_family(mono))
+        .child(trunc_xs(label, muted).flex_shrink_0())
+        .child(trunc_xs(value, text).font_medium())
         .into_any_element()
 }
 

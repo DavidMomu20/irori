@@ -622,34 +622,34 @@ impl GamePage {
         let store_supports = b
             .store(&self.id.runner)
             .is_some_and(|s| s.supports_cloud_saves());
-        let (saves_tag, saves_lbl) = match CloudSupport::of(game, store_supports) {
-            CloudSupport::Supported => {
-                if self.install_display.auto_sync_saves {
-                    (Tag::success(), t("game.info.saves_auto"))
-                } else {
-                    (Tag::secondary(), t("game.info.saves_manual"))
-                }
+        let saves_lbl = match CloudSupport::of(game, store_supports) {
+            CloudSupport::Supported if self.install_display.auto_sync_saves => {
+                t("game.info.saves_auto")
             }
-            CloudSupport::NotInstalled => (Tag::secondary(), t("game.info.saves_available")),
-            CloudSupport::NativeBuild => (Tag::secondary(), t("game.info.saves_windows_only")),
+            CloudSupport::Supported => t("game.info.saves_manual"),
+            CloudSupport::NotInstalled => t("game.info.saves_available"),
+            CloudSupport::NativeBuild => t("game.info.saves_windows_only"),
             CloudSupport::StoreUnsupported | CloudSupport::GameUnsupported => {
-                (Tag::secondary(), t("game.info.saves_not_supported"))
+                t("game.info.saves_not_supported")
             }
         };
         if shows(DetailRow::CloudSaves) {
-            rows.push(row(
-                t("game.info.cloud_saves"),
-                tag_pill(saves_tag, saves_lbl),
-                muted,
-            ));
+            add(&mut rows, t("game.info.cloud_saves"), saves_lbl);
         }
         if shows(DetailRow::Offline) {
-            let (tag, lbl) = if game.can_run_offline {
-                (Tag::success(), t("game.info.offline_supported"))
+            let label = t("game.info.offline_play");
+            if game.can_run_offline {
+                add(&mut rows, label, t("game.info.offline_supported"));
             } else {
-                (Tag::warning(), t("game.info.offline_needs_connection"))
-            };
-            rows.push(row(t("game.info.offline_play"), tag_pill(tag, lbl), muted));
+                let warning = irori_ui::style::legible(
+                    irori_ui::theme::UiColors::of(cx).warning,
+                    &[self.ink.panel],
+                    irori_ui::style::TEXT_CONTRAST,
+                    cx,
+                );
+                let value = text(t("game.info.offline_needs_connection"));
+                rows.push(row(label, div().text_color(warning).child(value), muted));
+            }
         }
         if let Some(app) = game
             .third_party_managed_app

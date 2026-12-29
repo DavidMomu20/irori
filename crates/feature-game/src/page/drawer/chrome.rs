@@ -107,7 +107,7 @@ impl GamePage {
                 .py_0p5()
                 .text_xs()
                 .font_bold()
-                .child(SharedString::from(store.to_uppercase())),
+                .child(store.to_owned()),
         };
 
         let hc = self.hero_compat();
@@ -386,11 +386,10 @@ impl GamePage {
         })
     }
 
-    /// Sticky bottom footer: installed disk size in mono on the left (when
+    /// Sticky bottom footer: installed disk size on the left (when
     /// known) and the Open game page button on the right.
     pub(super) fn render_drawer_footer(&self, game: &GameInfo, cx: &Context<Self>) -> AnyElement {
         let hairline = irori_ui::surface::hairline_color(cx);
-        let mono = cx.theme().mono_font_family.clone();
         let size_text = game
             .install
             .as_ref()
@@ -418,7 +417,6 @@ impl GamePage {
                         .items_center()
                         .gap_1p5()
                         .text_xs()
-                        .font_family(mono)
                         .font_semibold()
                         .text_color(self.ink.panel_muted)
                         .child(Icon::new(IconName::HardDrive).xsmall())

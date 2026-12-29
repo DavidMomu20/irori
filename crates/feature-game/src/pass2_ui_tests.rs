@@ -479,6 +479,7 @@ fn pass2_game_page_renders_across_16_9_21_9_and_960x600(cx: &mut TestAppContext)
         ("16:9", 1920.0_f32, 1080.0_f32),
         ("21:9", 2560.0_f32, 1080.0_f32),
         ("960x600", 960.0_f32, 600.0_f32),
+        ("narrow", 700.0_f32, 900.0_f32),
     ] {
         let id = steam_id.clone();
         let (handle, _page) = open_window_at(width, height, cx, |window, cx| {
@@ -501,6 +502,20 @@ fn pass2_game_page_renders_across_16_9_21_9_and_960x600(cx: &mut TestAppContext)
 
         let mut vcx = VisualTestContext::from_window(handle, cx);
         vcx.run_until_parked();
+        // The side column shows where there is room for it, and takes the cards'
+        // place for the time played.
+        let railed = label != "narrow";
+        for (selector, shown) in [
+            ("game-rail", railed),
+            ("game-rail-facts", railed),
+            ("focus-bento-playtime", !railed),
+        ] {
+            assert_eq!(
+                vcx.debug_bounds(selector).is_some(),
+                shown,
+                "{selector} at {label}"
+            );
+        }
         for selector in [
             "game-hero-banner",
             "game-tabs-bar",
@@ -569,7 +584,7 @@ fn pass2_game_page_switches_all_tabs_and_renders_details_timeline_news(cx: &mut 
     {
         let mut vcx = VisualTestContext::from_window(handle, cx);
         assert!(vcx.debug_bounds("game-focus-body").is_some());
-        assert!(vcx.debug_bounds("focus-bento-playtime").is_some());
+        assert!(vcx.debug_bounds("game-rail-facts").is_some());
         assert!(vcx.debug_bounds("focus-bento-achievements").is_some());
         assert!(vcx.debug_bounds("game-about-card").is_some());
     }

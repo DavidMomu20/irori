@@ -31,6 +31,7 @@ mod news;
 mod overlay;
 pub(crate) mod pc_check;
 mod prepare_strip;
+mod rail;
 mod reception;
 mod related;
 mod sandbox;
@@ -54,8 +55,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
     InteractiveElement as _, IntoElement, ParentElement, Pixels, Render, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window, canvas, div, px,
-    rems,
+    SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window, div, px, rems,
 };
 use irori_core::{Achievement, ExtraInfo, GameId, GameInfo, LaunchOption};
 use irori_services::LaunchParams;
@@ -149,15 +149,14 @@ pub enum GamePageEvent {
     SelectInFocus(GameId),
 }
 
-/// A small uppercase label over the page ("SCREENSHOTS", "DETAILS"), in
+/// A small quiet label over the page ("Screenshots", "Details"), in
 /// `color`: the backdrop's or a panel's muted ink.
 pub(crate) fn caption(text: impl Into<SharedString>, color: Hsla) -> Div {
-    let text: SharedString = text.into();
     div()
         .text_xs()
-        .font_bold()
+        .font_semibold()
         .text_color(color)
-        .child(SharedString::from(text.to_uppercase()))
+        .child(text.into())
 }
 
 /// A flat hairline-bordered tonal panel matching the page backdrop, reserving
@@ -272,6 +271,8 @@ pub struct GamePage {
     header_height: Rc<Cell<Pixels>>,
     /// Width of the page, measured each frame for responsive layouts.
     page_width: Rc<Cell<Pixels>>,
+    /// Width of the whole page, side column included.
+    outer_width: Rc<Cell<Pixels>>,
     /// Bottom edge of "More actions" in window coordinates for dropdown sizing.
     more_anchor_bottom: Rc<Cell<Option<Pixels>>>,
     /// The About card's full description height, as last laid out.
@@ -517,6 +518,7 @@ impl GamePage {
             scroll: ScrollHandle::new(),
             header_height: Rc::new(Cell::new(px(0.))),
             page_width: Rc::new(Cell::new(px(0.))),
+            outer_width: Rc::new(Cell::new(px(0.))),
             more_anchor_bottom: Rc::new(Cell::new(None)),
             about_height: Rc::new(Cell::new(None)),
             about_expanded: false,
@@ -990,17 +992,28 @@ impl Render for GamePage {
         }
         let backdrop =
             (self.panel.is_none() && !reduce_t).then(|| self.backdrop(art.clone(), 0.95));
-        let seam_fade = (game.hero_art().is_some() && art.is_some())
-            .then(|| hero_seam_fade(4.5, cx.theme().background));
-        let header = self.render_header(&game, window, cx);
-        let body = self.render_body(&game, window, cx);
+        let seam_fade = (game.hero_art().is_some() && art.is_some()).then(|| {
+            hero_seam_fade(
+                if self.has_rail(window) {
+                    rail::SEAM_REM
+                } else {
+                    4.5
+                },
+                cx.theme().background,
+            )
+        });
+        let page = self.render_scrolled_page(
+            &game,
+            seam_fade.map(IntoElement::into_any_element),
+            window,
+            cx,
+        );
         self.sticky = self.sticky_wanted();
         let sticky = self
             .sticky
             .then(|| self.render_sticky_bar(&game, window, cx));
         let hints = self.render_controller_hint_bar(cx);
         let viewer = self.render_viewer(window, cx);
-        let page_width = self.page_width.clone();
         base.relative()
             .children(backdrop)
             .child(
@@ -1018,37 +1031,7 @@ impl Render for GamePage {
                             }
                         });
                     }))
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .child(
-                                div().relative().w_full().child(header).child(
-                                    canvas(
-                                        move |bounds, window, _| {
-                                            // Layouts read the width while rendering, so
-                                            // render again once it changed.
-                                            if page_width.replace(bounds.size.width)
-                                                != bounds.size.width
-                                            {
-                                                window.refresh();
-                                            }
-                                        },
-                                        |_, _, _, _| {},
-                                    )
-                                    .absolute()
-                                    .top_0()
-                                    .left_0()
-                                    .size_full(),
-                                ),
-                            )
-                            .child(
-                                div()
-                                    .relative()
-                                    .w_full()
-                                    .children(seam_fade)
-                                    .child(div().relative().w_full().child(body)),
-                            ),
-                    ),
+                    .child(page),
             )
             .vertical_scrollbar(&self.scroll)
             .children(sticky)

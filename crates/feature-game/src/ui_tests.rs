@@ -851,7 +851,8 @@ fn hero_cards_badges_tabs_and_screenshots(cx: &mut TestAppContext) {
     let expected = [
         "game-hero-banner",
         "focus-bento-grid",
-        "focus-bento-playtime",
+        "game-rail",
+        "game-rail-facts",
         "focus-bento-achievements",
         "focus-bento-hltb",
         "hero-rating-pill",
@@ -983,14 +984,6 @@ fn settings_open_where_they_apply() {
 
 #[gpui_kit::test]
 fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut TestAppContext) {
-    use gpui_kit::component::button::Button;
-    use gpui_kit::component::menu::PopupMenu;
-    use gpui_kit::component::popover::Popover;
-    use gpui_kit::{
-        Bounds, InteractiveElement as _, ParentElement as _, Render, Styled as _, WindowBounds,
-        div, point, px, size,
-    };
-
     cx.executor().allow_parking();
     let b = backend();
     let shared = b.clone();
@@ -1005,8 +998,23 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
             cx,
         );
     });
+    more_menu_fits(900., true, cx);
+    // Too short for a comfortable menu under the button: it may cover the
+    // button, and still fits the window whole.
+    more_menu_fits(720., false, cx);
+}
+
+fn more_menu_fits(height: f32, below_trigger: bool, cx: &mut TestAppContext) {
+    use gpui_kit::component::button::Button;
+    use gpui_kit::component::menu::PopupMenu;
+    use gpui_kit::component::popover::Popover;
+    use gpui_kit::{
+        Bounds, InteractiveElement as _, ParentElement as _, Render, Styled as _, WindowBounds,
+        div, point, px, size,
+    };
+
     let id = GameId::new(Runner::Legendary, "installed-quest");
-    let win_bounds = Bounds::new(point(px(0.), px(0.)), size(px(1280.), px(720.)));
+    let win_bounds = Bounds::new(point(px(0.), px(0.)), size(px(1280.), px(height)));
     let (handle, page) = cx.update(|cx| {
         gpui_kit::open_window(
             WindowOptions {
@@ -1139,7 +1147,7 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
         visible.bottom(),
     );
     assert!(
-        menu_bounds.top() >= trigger.bottom() - px(1.),
+        !below_trigger || menu_bounds.top() >= trigger.bottom() - px(1.),
         "menu top ({:?}) overlapped above trigger bottom ({:?})",
         menu_bounds.top(),
         trigger.bottom(),
@@ -1939,6 +1947,8 @@ fn hltb_card_shows_neutral_dash_when_offline_and_failed(cx: &mut TestAppContext)
     let _guard = crate::lock_test_settings();
     let (b, handle, page) = open_page(cx, test_game().id());
     let mut vcx = VisualTestContext::from_window(handle, cx);
+    // One column: the wide page leaves a card without times out.
+    vcx.simulate_resize(gpui_kit::size(gpui_kit::px(700.), gpui_kit::px(900.)));
     vcx.run_until_parked();
 
     b.settings

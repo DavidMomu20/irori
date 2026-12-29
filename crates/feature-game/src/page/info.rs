@@ -184,7 +184,7 @@ impl GamePage {
         let page = self
             .page_rem(window)
             .unwrap_or(super::PAGE_DEFAULT_WIDTH_REM);
-        let pad_x = super::page_pad_x_rem(page);
+        let pad_x = self.body_pad_rem(page, window);
         let show_bar = tabs.len() > 1;
         let selected = tabs.iter().position(|(t, _)| *t == self.tab).unwrap_or(0);
         let bar = show_bar.then(|| {
