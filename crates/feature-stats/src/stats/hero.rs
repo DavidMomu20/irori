@@ -761,10 +761,9 @@ pub(super) fn eyebrow(text: SharedString, cx: &App) -> AnyElement {
     let c = UiColors::of(cx);
     row_mid(0.5)
         .text_xs()
-        .font_bold()
+        .font_semibold()
         .text_color(c.muted)
-        .child(div().w(rems(1.25)).h(px(1.5)).rounded_full().bg(c.primary))
-        .child(SharedString::from(text.to_uppercase()))
+        .child(text)
         .into_any_element()
 }
 

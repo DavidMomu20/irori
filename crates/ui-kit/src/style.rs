@@ -185,14 +185,13 @@ pub fn legible_towards(fg: Hsla, on: &[Hsla], min: f32, towards: Hsla) -> Hsla {
     mix(hi)
 }
 
-/// A small uppercase label above a value or a group ("PLAY TIME", "LIBRARY").
+/// A small quiet label above a value or a group ("Play time", "Library").
 pub fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
-    let text: SharedString = text.into();
     div()
         .text_xs()
-        .font_bold()
+        .font_semibold()
         .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(text.to_uppercase()))
+        .child(text.into())
 }
 
 /// A caption above its value, as in a game's play bar.

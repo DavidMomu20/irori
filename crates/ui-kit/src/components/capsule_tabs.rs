@@ -127,18 +127,15 @@ impl RenderOnce for CapsuleTabs {
                 theme.secondary
             },
             hairline,
-            theme
-                .primary
-                .opacity(if theme.mode.is_dark() { 0.18 } else { 0.12 }),
-            theme.primary.opacity(0.55),
+            // A step of the text colour: the accent is for what plays.
+            theme.foreground.opacity(0.10),
+            crate::surface::hairline_strong(cx),
             theme.foreground,
             theme.muted_foreground,
             crate::surface::hover_wash(cx),
             theme.background.opacity(0.75),
         );
-        let active_badge_bg = theme
-            .primary
-            .opacity(if theme.mode.is_dark() { 0.24 } else { 0.16 });
+        let active_badge_bg = theme.foreground.opacity(0.12);
         let id = self.id;
         let selected_ix = self.selected;
         let on_click = self.on_click;
