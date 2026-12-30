@@ -50,14 +50,23 @@ The following marks come from the projects' own repositories or websites and are
 | `steamgriddb.svg` | SteamGridDB | https://www.steamgriddb.com/static/img/logo-512.png (the four cards redrawn from their measured positions; colours became opacities) |
 | `screenscraper.svg` | ScreenScraper | https://www.screenscraper.fr/favicon.ico (ring and arrows traced, since the site only publishes small bitmaps) |
 
-Not here because the current Simple Icons release no longer carries them (removed at the
-brand owner's request) or never did: Xbox, Amazon / Prime Gaming, and the other emulators.
-Irori names those with text. Simple Icons' "Zoom" is the video-call service, not ZOOM Platform.
+### Marks from earlier Simple Icons releases
+
+The current Simple Icons release no longer carries these two (removed at the brand owner's
+request). They are copied unchanged from the last releases checked that did, also under CC0 1.0:
+
+| File | Brand | Source |
+| --- | --- | --- |
+| `xbox.svg` | Xbox | `icons/xbox.svg` in `simple-icons` 11.0.0 |
+| `amazon.svg` | Amazon (Amazon Games) | `icons/amazon.svg` in `simple-icons` 13.0.0 |
+
+Not here: the other emulators, which Irori names with text. Simple Icons' "Zoom" is the
+video-call service, not ZOOM Platform.
 
 To update: download the `simple-icons` package from npm or the official
 `simple-icons/simple-icons` repository only, check that each slug is still in its
 `simple-icons.json`, copy the file unchanged and update the version above. Remove a mark
-the package no longer contains.
+the package no longer contains, except the two listed above.
 
 ## Deals store marks
 

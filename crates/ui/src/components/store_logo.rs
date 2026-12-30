@@ -50,11 +50,13 @@ pub enum StoreLogo {
     LaunchBox,
     Igdb,
     ScreenScraper,
+    Xbox,
+    Amazon,
 }
 
 impl StoreLogo {
     /// Every mark, for tests.
-    pub const ALL: [StoreLogo; 34] = [
+    pub const ALL: [StoreLogo; 36] = [
         StoreLogo::Steam,
         StoreLogo::EpicGames,
         StoreLogo::Gog,
@@ -89,10 +91,11 @@ impl StoreLogo {
         StoreLogo::LaunchBox,
         StoreLogo::Igdb,
         StoreLogo::ScreenScraper,
+        StoreLogo::Xbox,
+        StoreLogo::Amazon,
     ];
 
-    /// A store's mark. Amazon and Xbox have none in Simple Icons,
-    /// and added games, ROMs and launchers aren't one brand.
+    /// A store's mark. Added games, ROMs and launchers aren't one brand.
     pub fn of_runner(runner: &Runner) -> Option<Self> {
         Some(match runner {
             Runner::Steam => StoreLogo::Steam,
@@ -103,9 +106,9 @@ impl StoreLogo {
             Runner::Psn => StoreLogo::PlayStation,
             Runner::BattleNet => StoreLogo::BattleNet,
             Runner::Zoom => StoreLogo::Zoom,
-            Runner::Nile
-            | Runner::Xbox
-            | Runner::Sideload
+            Runner::Nile => StoreLogo::Amazon,
+            Runner::Xbox => StoreLogo::Xbox,
+            Runner::Sideload
             | Runner::Emulation
             | Runner::Launchers
             | Runner::Recomp
@@ -121,6 +124,7 @@ impl StoreLogo {
             "ubisoft" => StoreLogo::Ubisoft,
             "rockstar" => StoreLogo::Rockstar,
             "taptap" => StoreLogo::TapTap,
+            "xbox" => StoreLogo::Xbox,
             _ => return None,
         })
     }
@@ -186,12 +190,14 @@ impl StoreLogo {
             StoreLogo::LaunchBox => 31,
             StoreLogo::Igdb => 32,
             StoreLogo::ScreenScraper => 33,
+            StoreLogo::Xbox => 34,
+            StoreLogo::Amazon => 35,
         }
     }
 
     /// Canonical pack-override slug (`icons/stores/<id>.svg`).
     pub fn asset_id(self) -> &'static str {
-        const IDS: [&str; 34] = [
+        const IDS: [&str; 36] = [
             "steam",
             "epicgames",
             "gog",
@@ -226,6 +232,8 @@ impl StoreLogo {
             "launchbox",
             "igdb",
             "screenscraper",
+            "xbox",
+            "amazon",
         ];
         IDS.get(self.index()).copied().unwrap_or("steam")
     }
@@ -242,6 +250,7 @@ impl StoreLogo {
             "heroicgameslauncher" => "heroic",
             "nexus" => "nexusmods",
             "zoom" => "zoomplatform",
+            "nile" => "amazon",
             other => other,
         };
         Self::ALL.into_iter().find(|l| l.asset_id() == canonical)

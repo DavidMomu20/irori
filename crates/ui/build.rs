@@ -85,6 +85,8 @@ const STORE_LOGO_FILES: &[&str] = &[
     "../../assets/brand/stores/launchbox.svg",
     "../../assets/brand/stores/igdb.svg",
     "../../assets/brand/stores/screenscraper.svg",
+    "../../assets/brand/stores/xbox.svg",
+    "../../assets/brand/stores/amazon.svg",
 ];
 
 const SYSTEM_LOGO_IDS: &[&str] = &[

@@ -229,11 +229,20 @@ mod tests {
         assert_eq!(steam.icon, Some(BadgeIcon::Logo(StoreLogo::Steam)));
         assert_eq!(steam.label, None);
         let amazon = StoreBadge::new(&Runner::Nile);
-        assert_eq!((amazon.icon, amazon.label), (None, Some("Amazon".into())));
+        assert_eq!(
+            (amazon.icon, amazon.label),
+            (Some(BadgeIcon::Logo(StoreLogo::Amazon)), None)
+        );
+        let sideload = StoreBadge::new(&Runner::Sideload);
+        assert_eq!(sideload.icon, None);
+        assert!(sideload.label.is_some());
         let ubisoft = StoreBadge::mark(BadgeMark::Launcher("ubisoft".into()));
         assert_eq!(ubisoft.icon, Some(BadgeIcon::Logo(StoreLogo::Ubisoft)));
         let xbox = StoreBadge::mark(BadgeMark::Launcher("xbox".into()));
-        assert_eq!((xbox.icon, xbox.label), (None, Some("Xbox".into())));
+        assert_eq!(
+            (xbox.icon, xbox.label),
+            (Some(BadgeIcon::Logo(StoreLogo::Xbox)), None)
+        );
         let taptap = StoreBadge::mark(BadgeMark::Launcher("taptap".into()));
         assert_eq!(
             (taptap.icon, taptap.label),

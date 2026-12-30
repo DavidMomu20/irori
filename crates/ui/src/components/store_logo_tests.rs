@@ -26,7 +26,9 @@ fn stores_without_a_mark_keep_their_text() {
         Some(StoreLogo::BattleNet)
     );
     assert_eq!(StoreLogo::of_runner(&Runner::Zoom), Some(StoreLogo::Zoom));
-    for runner in [Runner::Nile, Runner::Xbox, Runner::Sideload] {
+    assert_eq!(StoreLogo::of_runner(&Runner::Nile), Some(StoreLogo::Amazon));
+    assert_eq!(StoreLogo::of_runner(&Runner::Xbox), Some(StoreLogo::Xbox));
+    for runner in [Runner::Sideload, Runner::Emulation] {
         assert_eq!(StoreLogo::of_runner(&runner), None, "{runner:?}");
     }
     assert_eq!(
@@ -34,7 +36,7 @@ fn stores_without_a_mark_keep_their_text() {
         Some(StoreLogo::Rockstar)
     );
     assert_eq!(StoreLogo::of_launcher("taptap"), Some(StoreLogo::TapTap));
-    assert_eq!(StoreLogo::of_launcher("xbox"), None);
+    assert_eq!(StoreLogo::of_launcher("xbox"), Some(StoreLogo::Xbox));
     assert_eq!(
         StoreLogo::of_engine("retroarch"),
         Some(StoreLogo::RetroArch)
