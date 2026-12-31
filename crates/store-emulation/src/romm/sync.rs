@@ -311,6 +311,7 @@ impl EmulationStore {
         // ID; name the ones this sync sees so the removed-games list can.
         let mut identified_ids = known_excluded;
         let mut newly_identified: Vec<RomEntry> = Vec::new();
+        let mut missing_files = 0usize;
         for (platform_cfg, system_id) in &active_platforms {
             let roms = client
                 .platform_roms(platform_cfg.platform_id, |_, _| {})
@@ -328,9 +329,24 @@ impl EmulationStore {
                     continue;
                 }
                 let prev = existing_check.get(&rom.id);
+                let downloaded = prev
+                    .and_then(|p| p.romm.as_ref())
+                    .is_some_and(|m| m.installed);
+                // It could not be downloaded, but a copy already on this
+                // computer still plays.
+                if rom.missing_from_fs && !downloaded {
+                    missing_files += 1;
+                    continue;
+                }
                 let entry = build_rom_entry(&rom, platform_cfg, system_id, prev);
                 synced_entries.push(entry);
             }
+        }
+
+        if missing_files > 0 {
+            tracing::info!(
+                "RomM sync left out {missing_files} games whose files are missing from the server"
+            );
         }
 
         // Keep already-installed entries from platforms that are currently

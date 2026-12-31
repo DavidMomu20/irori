@@ -379,6 +379,9 @@ pub(crate) fn build_client_from_parts(
     let config = ClientConfig::new(normalized, api_token.trim())
         .with_tls_mode(tls_mode)
         .with_dns_resolver(irori_core_io::net::resolver());
+    // Tests exercise the retries, not the waits between them.
+    #[cfg(test)]
+    let config = config.with_retry_delays(vec![std::time::Duration::ZERO; 2]);
     let client = Client::new(config)?;
     Ok(client)
 }

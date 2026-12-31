@@ -939,3 +939,68 @@ async fn fetch_cover_preserves_subpath_prefix_and_isolates_external_verifier_sta
         .expect_err("dead RomM port must fail");
     assert!(matches!(net_err, RommError::Network(_)));
 }
+
+/// Server whose second page of ROMs answers `failures` times with `status`
+/// before it works.
+fn flaky_second_page(status: u16, failures: usize) -> TestServer {
+    let left = AtomicUsize::new(failures);
+    TestServer::start(move |req| {
+        let second_page = req.path.contains(&format!("offset={DEFAULT_PAGE_LIMIT}&"));
+        if second_page
+            && left
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+                .is_ok()
+        {
+            return Resp::status(status);
+        }
+        let ids = if second_page {
+            DEFAULT_PAGE_LIMIT..DEFAULT_PAGE_LIMIT + 1
+        } else {
+            0..DEFAULT_PAGE_LIMIT
+        };
+        let items: Vec<_> = ids
+            .map(|i| json!({ "id": i + 1, "platform_id": 3, "fs_name": format!("{i}.sfc") }))
+            .collect();
+        Resp::json(json!({ "items": items, "total": DEFAULT_PAGE_LIMIT + 1 }))
+    })
+}
+
+fn retrying_client(server: &TestServer) -> Client {
+    let url = validate_server_url(&server.base(), false).unwrap();
+    Client::new(ClientConfig::new(url, "rmm_retry").with_retry_delays(vec![Duration::ZERO; 2]))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn platform_roms_retries_a_page_that_fails_in_passing() {
+    let server = flaky_second_page(503, 2);
+    let roms = retrying_client(&server)
+        .platform_roms(3, |_, _| {})
+        .await
+        .unwrap();
+    assert_eq!(roms.len(), DEFAULT_PAGE_LIMIT + 1);
+    // The first page once, the second three times.
+    assert_eq!(server.requests().len(), 4);
+}
+
+#[tokio::test]
+async fn platform_roms_gives_up_when_the_failure_lasts() {
+    let server = flaky_second_page(503, usize::MAX);
+    let err = retrying_client(&server)
+        .platform_roms(3, |_, _| {})
+        .await
+        .expect_err("a page that never loads must not yield a partial list");
+    assert!(matches!(err, RommError::Http { status: 503, .. }));
+    assert_eq!(server.requests().len(), 4);
+}
+
+#[tokio::test]
+async fn platform_roms_does_not_retry_a_rejected_token() {
+    let server = flaky_second_page(401, usize::MAX);
+    let err = retrying_client(&server)
+        .platform_roms(3, |_, _| {})
+        .await
+        .expect_err("401 must fail");
+    assert!(matches!(err, RommError::Unauthorized));
+    assert_eq!(server.requests().len(), 2);
+}

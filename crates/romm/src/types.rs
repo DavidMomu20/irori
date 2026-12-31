@@ -190,6 +190,9 @@ pub struct Rom {
     pub multi: bool,
     #[serde(deserialize_with = "null_as_default")]
     pub has_multiple_files: bool,
+    /// RomM still lists this ROM, but its file is gone from the server.
+    #[serde(deserialize_with = "null_as_default")]
+    pub missing_from_fs: bool,
     #[serde(default, deserialize_with = "lenient_opt_u64")]
     pub ra_id: Option<u64>,
     #[serde(default, deserialize_with = "lenient_opt_string")]

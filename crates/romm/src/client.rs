@@ -25,6 +25,10 @@ pub const DEFAULT_PAGE_LIMIT: usize = 200;
 /// against misbehaving servers.
 pub const MAX_PAGES: usize = 500;
 
+/// Waits between attempts when a catalog request fails in a way that may pass
+/// on its own, so a request is tried once more than there are entries.
+pub const DEFAULT_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(5)];
+
 /// Maximum JSON API response payload (32 MiB).
 const MAX_JSON_BYTES: usize = 32 * 1024 * 1024;
 
@@ -43,6 +47,8 @@ pub struct ClientConfig {
     pub connect_timeout: Duration,
     pub request_timeout: Duration,
     pub download_read_timeout: Duration,
+    /// Waits between attempts of a failed catalog request; empty never retries.
+    pub retry_delays: Vec<Duration>,
     /// Optional custom DNS resolver (for example an offline-aware resolver
     /// injected by `irori-core` callers without coupling this crate to
     /// `irori-core`).
@@ -63,6 +69,7 @@ impl ClientConfig {
             connect_timeout: Duration::from_secs(15),
             request_timeout: Duration::from_secs(30),
             download_read_timeout: Duration::from_secs(60),
+            retry_delays: DEFAULT_RETRY_DELAYS.to_vec(),
             dns_resolver: None,
             http_client: None,
             download_client: None,
@@ -94,6 +101,11 @@ impl ClientConfig {
         self
     }
 
+    pub fn with_retry_delays(mut self, delays: Vec<Duration>) -> Self {
+        self.retry_delays = delays;
+        self
+    }
+
     pub fn with_dns_resolver(mut self, resolver: Arc<dyn reqwest::dns::Resolve>) -> Self {
         self.dns_resolver = Some(resolver);
         self
@@ -120,6 +132,7 @@ impl fmt::Debug for ClientConfig {
             .field("connect_timeout", &self.connect_timeout)
             .field("request_timeout", &self.request_timeout)
             .field("download_read_timeout", &self.download_read_timeout)
+            .field("retry_delays", &self.retry_delays)
             .field(
                 "dns_resolver",
                 &self.dns_resolver.as_ref().map(|_| "<custom>"),
@@ -158,6 +171,7 @@ pub struct Client {
     external_http: reqwest::Client,
     download_http: reqwest::Client,
     verifier: Option<Arc<RommCertVerifier>>,
+    retry_delays: Vec<Duration>,
 }
 
 impl fmt::Debug for Client {
@@ -275,6 +289,7 @@ impl Client {
             external_http,
             download_http,
             verifier,
+            retry_delays: config.retry_delays,
         })
     }
 
@@ -296,7 +311,7 @@ impl Client {
 
     /// List platforms configured on the RomM server via `GET /api/platforms`.
     pub async fn platforms(&self) -> Result<Vec<Platform>, RommError> {
-        let page: PageResponse<Platform> = self.get_json("/api/platforms").await?;
+        let page: PageResponse<Platform> = self.get_json_retrying("/api/platforms").await?;
         Ok(page.items)
     }
 
@@ -335,7 +350,7 @@ impl Client {
             let path = format!(
                 "/api/roms?platform_id={platform_id}&platform_ids={platform_id}&limit={DEFAULT_PAGE_LIMIT}&offset={offset}&with_provider_metadata=false"
             );
-            let page: PageResponse<Rom> = self.get_json(&path).await?;
+            let page: PageResponse<Rom> = self.get_json_retrying(&path).await?;
             pages += 1;
 
             if page.is_bare_array {
@@ -392,6 +407,24 @@ impl Client {
 
     pub(crate) fn auth_header(&self) -> Option<&HeaderValue> {
         self.auth_header.as_ref()
+    }
+
+    /// [`Self::get_json`] for the catalog, where one slow or dropped request
+    /// out of dozens would otherwise throw the whole sync away.
+    async fn get_json_retrying<T: DeserializeOwned>(&self, api_path: &str) -> Result<T, RommError> {
+        let mut delays = self.retry_delays.iter();
+        loop {
+            match self.get_json(api_path).await {
+                Err(err) if err.is_transient() => {
+                    let Some(delay) = delays.next() else {
+                        return Err(err);
+                    };
+                    tracing::warn!("RomM request failed, trying again in {delay:?}: {err}");
+                    tokio::time::sleep(*delay).await;
+                }
+                result => return result,
+            }
+        }
     }
 
     async fn get_json<T: DeserializeOwned>(&self, api_path: &str) -> Result<T, RommError> {

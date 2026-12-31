@@ -17,6 +17,8 @@ mod excluded_tests;
 #[cfg(test)]
 mod folder_rom_tests;
 #[cfg(test)]
+mod missing_file_tests;
+#[cfg(test)]
 mod platform_options_tests;
 #[cfg(test)]
 mod tests;
