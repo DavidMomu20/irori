@@ -19,11 +19,24 @@ pub(super) fn apply_play_status(
     now: &str,
 ) {
     for key in keys {
+        d.uncounted_status.remove(key);
         if d.play_status(key) == status {
             if let Some(record) = d.play_status.get_mut(key) {
                 record.custom = None;
             }
             continue;
+        }
+        let history = d.status_history.entry(key.clone()).or_default();
+        // A status from before changes were kept is only in its record, which
+        // is about to go: the day a game was beaten must not go with it.
+        if let Some(before) = d.play_status.get(key) {
+            play_status::record(
+                history,
+                StatusChange {
+                    at: before.since.clone(),
+                    status: Some(before.status),
+                },
+            );
         }
         match status {
             Some(status) => {
@@ -41,7 +54,7 @@ pub(super) fn apply_play_status(
             }
         }
         play_status::record(
-            d.status_history.entry(key.clone()).or_default(),
+            history,
             StatusChange {
                 at: now.to_string(),
                 status,

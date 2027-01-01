@@ -116,6 +116,7 @@ use serde::{Deserialize, Serialize};
 use crate::journal::{self, Journal, JournalEntry, LeftOff, LegacyJournal};
 use crate::play_status::{
     self, CustomStatus, EffectiveStatus, PlayStatus, PlayStatusRecord, StatusHistory,
+    UncountedStatusRecord,
 };
 use crate::smart_categories::{CategoryLook, CategoryRef, SmartCategory};
 
@@ -150,6 +151,10 @@ pub struct UserData {
     /// The play statuses the user made, by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub custom_statuses: BTreeMap<String, CustomStatus>,
+    /// Games in one of those that counts as no built-in status. A game is
+    /// here or in `play_status`, which goes first should both have it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub uncounted_status: BTreeMap<String, UncountedStatusRecord>,
     /// Every real change of each game's play status, oldest first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub status_history: StatusHistory,
@@ -278,6 +283,7 @@ pub struct BulkSnapshot {
     /// Every smart category's manual exclusions among `keys`.
     smart_excluded: BTreeMap<String, BTreeSet<String>>,
     play_status: BTreeMap<String, PlayStatusRecord>,
+    uncounted_status: BTreeMap<String, UncountedStatusRecord>,
     status_history: StatusHistory,
     /// Per-game metadata and art overrides among `keys`.
     overrides: BTreeMap<String, GameOverrides>,
@@ -447,7 +453,7 @@ impl UserData {
             }
         }
         take(&mut self.first_seen, from, to);
-        take(&mut self.play_status, from, to);
+        self.carry_over_status(from, to);
         if let Some(changes) = self.status_history.remove(from) {
             let from_history = StatusHistory::from([(to.to_string(), changes)]);
             play_status::merge_history(&mut self.status_history, &from_history);
@@ -483,16 +489,7 @@ impl UserData {
                 set.extend(keys.iter().cloned());
             }
         }
-        let latest = keys
-            .iter()
-            .filter_map(|k| self.play_status.get(k))
-            .max_by_key(|r| util::parse_rfc3339(&r.since).unwrap_or(i64::MIN))
-            .cloned();
-        if let Some(record) = latest {
-            for key in keys {
-                self.play_status.insert(key.clone(), record.clone());
-            }
-        }
+        self.share_latest_status(keys);
         if let Some(stars) = keys.iter().find_map(|k| self.ratings.get(k).copied()) {
             for key in keys {
                 self.ratings.insert(key.clone(), stars);
@@ -643,6 +640,10 @@ impl UserData {
                 .iter()
                 .filter_map(|k| Some((k.clone(), self.play_status.get(k)?.clone())))
                 .collect(),
+            uncounted_status: keys
+                .iter()
+                .filter_map(|k| Some((k.clone(), self.uncounted_status.get(k)?.clone())))
+                .collect(),
             status_history: keys
                 .iter()
                 .filter_map(|k| Some((k.clone(), self.status_history.get(k)?.clone())))
@@ -708,6 +709,14 @@ impl UserData {
                 }
                 None => {
                     self.play_status.remove(key);
+                }
+            }
+            match snap.uncounted_status.get(key) {
+                Some(record) => {
+                    self.uncounted_status.insert(key.clone(), record.clone());
+                }
+                None => {
+                    self.uncounted_status.remove(key);
                 }
             }
             // An undone change never happened: it leaves no history.

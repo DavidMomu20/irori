@@ -616,6 +616,8 @@
   "library.platform.browser": "ブラウザ",
   "library.play_status.counts_as": "集計上の扱い",
   "library.play_status.counts_as_hint": "作成後は変更できません。",
+  "library.play_status.counts_as_none": "なし",
+  "library.play_status.counts_as_none_hint": "予定、プレイ中、クリア済みのいずれにも数えられません。",
   "library.play_status.name_exists": "同じ名前のステータスが既に存在します。",
   "library.play_status.name_placeholder": "ステータス名",
   "library.play_status.new_title": "新しいステータス",

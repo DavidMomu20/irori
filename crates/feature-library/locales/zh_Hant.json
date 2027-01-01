@@ -616,6 +616,8 @@
   "library.platform.browser": "瀏覽器",
   "library.play_status.counts_as": "統計為",
   "library.play_status.counts_as_hint": "建立後無法變更。",
+  "library.play_status.counts_as_none": "無",
+  "library.play_status.counts_as_none_hint": "不會統計為想玩、正在玩或已破關。",
   "library.play_status.name_exists": "已有同名狀態。",
   "library.play_status.name_placeholder": "狀態名稱",
   "library.play_status.new_title": "新增狀態",

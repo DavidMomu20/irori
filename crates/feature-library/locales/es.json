@@ -616,6 +616,8 @@
   "library.platform.browser": "Navegador",
   "library.play_status.counts_as": "Cuenta como",
   "library.play_status.counts_as_hint": "No se puede cambiar después de crearlo.",
+  "library.play_status.counts_as_none": "Ninguno",
+  "library.play_status.counts_as_none_hint": "No contará como pendiente, jugando ni completado.",
   "library.play_status.name_exists": "Ya existe un estado con este nombre.",
   "library.play_status.name_placeholder": "Nombre del estado",
   "library.play_status.new_title": "Nuevo estado",

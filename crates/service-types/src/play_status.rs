@@ -47,15 +47,29 @@ pub struct PlayStatusRecord {
     pub custom: Option<String>,
 }
 
+/// The user's own status a game is in when that status has no base
+/// ([`CustomStatus::base`]). Kept apart from [`PlayStatusRecord`]s, so to
+/// everything that counts statuses the game has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UncountedStatusRecord {
+    /// Id of the [`CustomStatus`].
+    pub custom: String,
+    /// RFC 3339 time the status was set.
+    pub since: String,
+}
+
 /// A play status the user made. Everything that needs to know what it means
 /// (stats, filters, shelves) goes by its `base`, which stays as it was
 /// created: changing it would rewrite which games were beaten in past years.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomStatus {
     pub name: String,
-    pub base: PlayStatus,
+    /// The built-in status it counts as. `None` for one that says nothing
+    /// about progress, like "a few rounds" for games without an end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<PlayStatus>,
     /// A colour as collections store theirs (a name or `#rrggbb`); without
-    /// one it has its base's.
+    /// one it has its base's, or a neutral one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<String>,
     /// An icon as collections store theirs.

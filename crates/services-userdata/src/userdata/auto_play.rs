@@ -19,10 +19,11 @@ fn auto_promote_playing(
     keys: &[String],
     now: &str,
 ) -> Option<AutoPlayRevert> {
-    let eligible = matches!(
-        d.play_status(primary_key),
-        None | Some(PlayStatus::NotPlayed | PlayStatus::PlanToPlay)
-    );
+    let eligible = match d.play_status(primary_key) {
+        // A status that isn't about progress has nothing to move on from.
+        None => !d.uncounted_status.contains_key(primary_key),
+        Some(status) => matches!(status, PlayStatus::NotPlayed | PlayStatus::PlanToPlay),
+    };
     if !eligible {
         return None;
     }
@@ -70,7 +71,8 @@ fn revert_auto_playing_in(
 impl UserDataService {
     /// Promote a game to [`PlayStatus::Playing`] when it has no status yet, or
     /// is marked `NotPlayed` / `PlanToPlay`. Preserves `Playing`, `Beaten`,
-    /// `OnHold`, and `Abandoned` without writing to disk. Returns a rollback
+    /// `OnHold`, `Abandoned` and the user's own statuses that count as none
+    /// of them without writing to disk. Returns a rollback
     /// token when promoted so a startup crash can restore the previous status.
     pub fn auto_mark_playing(&self, id: &GameId) -> Option<AutoPlayRevert> {
         let now = util::now_rfc3339();

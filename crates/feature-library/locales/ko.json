@@ -616,6 +616,8 @@
   "library.platform.browser": "브라우저",
   "library.play_status.counts_as": "집계 기준",
   "library.play_status.counts_as_hint": "만든 후에는 바꿀 수 없습니다.",
+  "library.play_status.counts_as_none": "없음",
+  "library.play_status.counts_as_none_hint": "예정, 플레이 중, 클리어 중 어느 것으로도 집계되지 않습니다.",
   "library.play_status.name_exists": "이 이름의 상태가 이미 있습니다.",
   "library.play_status.name_placeholder": "상태 이름",
   "library.play_status.new_title": "새 상태",

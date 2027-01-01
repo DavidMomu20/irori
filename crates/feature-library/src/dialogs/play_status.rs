@@ -1,6 +1,6 @@
 //! The "New status" dialog: a play status of the user's own, with a name, a
-//! colour, an icon and the built-in status it counts as. Creating it puts the
-//! game it was opened for in it.
+//! colour, an icon and the built-in status it counts as, if any. Creating it
+//! puts the game it was opened for in it.
 
 use gpui_kit::component::dialog::Confirm;
 use gpui_kit::component::input::InputState;
@@ -27,12 +27,15 @@ use super::{
 /// Longest name: menus and the game page show it in one line.
 const MAX_NAME_CHARS: usize = 30;
 
+/// What a status counts as: a built-in one, or none of them.
+type Base = Option<PlayStatus>;
+
 pub(crate) struct NewStatusDialog {
     game: GameId,
     name: Entity<InputState>,
     look: LookPickerState,
     /// Picked by hand, as it can't be changed once the status is made.
-    base: Option<PlayStatus>,
+    base: Option<Base>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -95,28 +98,37 @@ impl NewStatusDialog {
     }
 
     fn render_bases(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let pills = PlayStatus::ALL.into_iter().enumerate().map(|(ix, status)| {
+        let bases = PlayStatus::ALL.into_iter().map(Some).chain([None]);
+        let pills = bases.enumerate().map(|(ix, base)| {
             let id = SharedString::from(format!("new-status-base-{ix}"));
             selectable_pill(
                 id.clone(),
-                play_status::label(status),
-                self.base == Some(status),
+                base.map_or_else(
+                    || t("library.play_status.counts_as_none"),
+                    play_status::label,
+                ),
+                self.base == Some(base),
                 cx,
             )
             .debug_selector(move || id.to_string())
-            .child(
-                Icon::new(play_status::icon(status))
-                    .xsmall()
-                    .text_color(play_status::color(status, cx)),
-            )
+            .when_some(base, |pill, status| {
+                pill.child(
+                    Icon::new(play_status::icon(status))
+                        .xsmall()
+                        .text_color(play_status::color(status, cx)),
+                )
+            })
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.base = Some(status);
+                this.base = Some(base);
                 cx.notify();
             }))
         });
         v_flex()
             .gap_1p5()
             .child(h_flex().flex_wrap().gap_1p5().children(pills))
+            .when(self.base == Some(None), |el| {
+                el.child(muted_xs(t("library.play_status.counts_as_none_hint"), cx))
+            })
             .child(muted_xs(t("library.play_status.counts_as_hint"), cx))
     }
 }

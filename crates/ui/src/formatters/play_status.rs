@@ -103,7 +103,7 @@ fn custom_look(status: &CustomStatus, cx: &App) -> StatusLook {
     StatusLook {
         label: status.name.clone().into(),
         color: categories::colour(status.colour.as_deref(), cx)
-            .unwrap_or_else(|| color(status.base, cx)),
+            .unwrap_or_else(|| color(status.base.map_or(EffectiveStatus::Played, Into::into), cx)),
         icon: categories::icon_by_name(status.icon.as_deref(), IconName::Sparkles),
     }
 }
@@ -150,7 +150,7 @@ pub fn menu(menu: PopupMenu, id: &GameId, window: &Window, cx: &App) -> PopupMen
                 hooks::open_new_play_status(new_for.clone(), window, cx);
             }),
     );
-    if current.is_some() {
+    if current.is_some() || custom.is_some() {
         let id = id.clone();
         menu = menu.item(clear_item(move |_, cx| set(&id, None, cx)));
     }
@@ -180,7 +180,11 @@ pub fn menu_many_with(
     let mut menu = built_in_items(menu, shared, move |status, window, cx| {
         pick(picked.clone(), Some(status), window, cx);
     });
-    if statuses.iter().any(Option::is_some) {
+    let any_set = ids
+        .iter()
+        .zip(&statuses)
+        .any(|(id, status)| status.is_some() || user.custom_status(&id.key()).is_some());
+    if any_set {
         menu = menu.separator().item(clear_item(move |window, cx| {
             on_pick(ids.clone(), None, window, cx);
         }));

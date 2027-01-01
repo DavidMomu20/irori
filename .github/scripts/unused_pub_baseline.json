@@ -2545,8 +2545,6 @@
   "crates/ui/src/components/status.rs::progress_text": 1,
   "crates/ui/src/components/store_badge.rs::BadgeRow": 1,
   "crates/ui/src/formatters/format.rs::finish_when": 1,
-  "crates/ui/src/formatters/play_status.rs::menu_many": 1,
-  "crates/ui/src/formatters/play_status.rs::set_many": 1,
   "crates/ui/src/gamepad/capture.rs::CaptureMode": 1,
   "crates/ui/src/gamepad/capture.rs::CaptureState": 1,
   "crates/ui/src/gamepad/mod.rs::InputDispatcher": 1,

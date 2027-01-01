@@ -616,6 +616,8 @@
   "library.platform.browser": "Prohlížeč",
   "library.play_status.counts_as": "Počítá se jako",
   "library.play_status.counts_as_hint": "Po vytvoření už nelze změnit.",
+  "library.play_status.counts_as_none": "Nic",
+  "library.play_status.counts_as_none_hint": "Nebude se počítat jako plánovaná, rozehraná ani dohraná.",
   "library.play_status.name_exists": "Stav s tímto názvem už existuje.",
   "library.play_status.name_placeholder": "Název stavu",
   "library.play_status.new_title": "Nový stav",

@@ -616,6 +616,8 @@
   "library.platform.browser": "Tarayıcı",
   "library.play_status.counts_as": "Şöyle sayılır",
   "library.play_status.counts_as_hint": "Oluşturulduktan sonra değiştirilemez.",
+  "library.play_status.counts_as_none": "Hiçbiri",
+  "library.play_status.counts_as_none_hint": "Planlanan, oynanan veya bitirilen olarak sayılmaz.",
   "library.play_status.name_exists": "Bu adda bir durum zaten var.",
   "library.play_status.name_placeholder": "Durum adı",
   "library.play_status.new_title": "Yeni durum",

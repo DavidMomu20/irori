@@ -94,7 +94,7 @@ fn making_a_status_needs_a_free_name_and_a_base(cx: &mut TestAppContext) {
     let (_, status) = user.custom_status(&game.key()).expect("game in the status");
     assert_eq!(
         (status.name.as_str(), status.base),
-        ("100%", PlayStatus::Beaten)
+        ("100%", Some(PlayStatus::Beaten))
     );
     let look = cx
         .read(|cx| irori_ui::play_status::look(&game.key(), cx))
@@ -135,4 +135,19 @@ fn making_a_status_needs_a_free_name_and_a_base(cx: &mut TestAppContext) {
         settle(cx, window);
     }
     assert_eq!(backend.userdata.snapshot().custom_statuses.len(), 2);
+
+    // The pill after the built-in ones makes one that counts as none.
+    reopen(cx, window, &game);
+    cx.simulate_input(window, "A few rounds");
+    click(cx, window, "new-status-base-6");
+    click(cx, window, "new-status-create");
+    while backend.userdata.snapshot().custom_statuses.len() == 2 {
+        assert!(std::time::Instant::now() < deadline, "never created");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    let user = backend.userdata.snapshot();
+    let (_, status) = user.custom_status(&game.key()).expect("game in the status");
+    assert_eq!((status.name.as_str(), status.base), ("A few rounds", None));
+    assert_eq!(user.play_status(&game.key()), None);
 }

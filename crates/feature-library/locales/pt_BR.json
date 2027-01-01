@@ -616,6 +616,8 @@
   "library.platform.browser": "Navegador",
   "library.play_status.counts_as": "Conta como",
   "library.play_status.counts_as_hint": "Não pode ser alterado depois de criado.",
+  "library.play_status.counts_as_none": "Nenhum",
+  "library.play_status.counts_as_none_hint": "Não contará como planejado, em andamento nem zerado.",
   "library.play_status.name_exists": "Já existe um status com este nome.",
   "library.play_status.name_placeholder": "Nome do status",
   "library.play_status.new_title": "Novo status",
