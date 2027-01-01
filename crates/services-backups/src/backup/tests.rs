@@ -160,6 +160,7 @@ fn play_statuses_merge_by_date_and_goals_never_replace_current_ones() {
     let record = |status, since: &str| PlayStatusRecord {
         status,
         since: since.into(),
+        custom: None,
     };
     let mut d = irori_services::UserData::default();
     d.play_status.insert(

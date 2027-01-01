@@ -164,6 +164,7 @@ fn the_new_shelves_rank_and_pick_their_games() {
         irori_services::PlayStatusRecord {
             status: PlayStatus::Playing,
             since: "2026-01-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 22).unwrap();
@@ -231,6 +232,7 @@ fn themes_choose_and_order_the_shelves() {
         irori_services::PlayStatusRecord {
             status: PlayStatus::PlanToPlay,
             since: "2026-01-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     let rows = build_rows(

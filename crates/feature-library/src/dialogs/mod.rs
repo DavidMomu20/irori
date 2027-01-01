@@ -13,6 +13,7 @@ pub mod duplicates;
 pub mod edit_game;
 pub mod fields;
 pub mod metadata;
+pub mod play_status;
 pub mod scrape;
 pub mod shuffle;
 pub mod smart;

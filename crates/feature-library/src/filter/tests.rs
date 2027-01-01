@@ -441,6 +441,7 @@ fn filters_by_play_status_counting_untouched_games_as_not_played() {
         irori_services::PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-10-01T10:00:00Z".into(),
+            custom: None,
         },
     );
     user.playtime.insert(
@@ -810,6 +811,7 @@ fn groups_by_play_status_keeping_the_order_within_each() {
             PlayStatusRecord {
                 status,
                 since: "2026-10-01T10:00:00Z".into(),
+                custom: None,
             },
         );
     };

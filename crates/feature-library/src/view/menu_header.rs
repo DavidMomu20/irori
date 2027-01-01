@@ -9,10 +9,10 @@ use gpui_kit::component::{ActiveTheme as _, Icon, StyledExt as _, h_flex};
 use gpui_kit::{AnyElement, App, Entity, ParentElement as _, Styled as _, rems};
 
 use irori_core::{GameId, GameInfo, HostPlatform, InstallPlatform, Runner};
-use irori_services::PlayStatus;
 use irori_ui::art::LruImageCache;
 
 use irori_ui::i18n::t;
+use irori_ui::play_status::StatusLook;
 use irori_ui::theme::UiColors;
 
 use crate::commands::GameState;
@@ -134,12 +134,9 @@ pub(super) fn mods_item(id: GameId) -> PopupMenuItem {
 }
 
 /// Semantic icon for the `Play status >` submenu, tinted with the active status color.
-pub(super) fn play_status_submenu_icon(status: Option<PlayStatus>, cx: &App) -> Icon {
+pub(super) fn play_status_submenu_icon(status: Option<&StatusLook>) -> Icon {
     match status {
-        Some(st) => {
-            let color = irori_ui::play_status::color(st, cx);
-            Icon::new(irori_ui::play_status::icon(st)).text_color(color)
-        }
+        Some(look) => Icon::new(look.icon).text_color(look.color),
         None => Icon::new(IconName::Flag),
     }
 }

@@ -349,6 +349,7 @@ fn every_rule_kind_reads_its_part_of_the_game() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-01-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     user.playtime.insert(

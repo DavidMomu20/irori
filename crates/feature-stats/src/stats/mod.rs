@@ -732,6 +732,7 @@ mod tests {
             PlayStatusRecord {
                 status: PlayStatus::Beaten,
                 since: "2026-05-01T12:00:00Z".into(),
+                custom: None,
             },
         );
         let history = History::default();

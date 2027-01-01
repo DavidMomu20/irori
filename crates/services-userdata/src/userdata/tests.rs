@@ -228,6 +228,7 @@ fn restoring_a_capture_undoes_bulk_edits_exactly() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2024-01-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     let before = d.clone();
@@ -388,6 +389,7 @@ fn edits_and_combining_reach_every_copy() {
         PlayStatusRecord {
             status: PlayStatus::Playing,
             since: "2026-01-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     d.play_status.insert(
@@ -395,6 +397,7 @@ fn edits_and_combining_reach_every_copy() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-03-01T00:00:00Z".into(),
+            custom: None,
         },
     );
     d.share_between(&["steam:1".to_string(), "gog:2".to_string()]);
@@ -505,7 +508,8 @@ fn play_status_keeps_its_date_until_it_changes() {
         data.play_status["gog:1"],
         PlayStatusRecord {
             status: PlayStatus::Beaten,
-            since: "friday".into()
+            since: "friday".into(),
+            custom: None,
         }
     );
     apply_play_status(&mut data, &keys, None, "later");

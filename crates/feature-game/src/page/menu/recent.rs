@@ -65,7 +65,7 @@ pub(super) fn build_recent_menu(
             lib.is_favourite(id),
             lib.user.is_game_pinned(id, lib.snapshot.copies_of(id)),
             lib.playtime_minutes(id),
-            lib.user.play_status(&key),
+            irori_ui::play_status::look(&key, cx),
             status,
             membership_count(id, cx),
         )
@@ -178,18 +178,17 @@ pub(super) fn build_recent_menu(
     );
     let i = Arc::clone(&aid);
     let (status_label, status_icon) = match play_status {
-        Some(st) => (
+        Some(look) => (
             t_args(
                 "game.menu.play_status_current",
-                &[("status", irori_ui::play_status::label(st).as_ref())],
+                &[("status", look.label.as_ref())],
             ),
-            Icon::new(irori_ui::play_status::icon(st))
-                .text_color(irori_ui::play_status::color(st, cx)),
+            Icon::new(look.icon).text_color(look.color),
         ),
         None => (irori_ui::play_status::title(), Icon::new(IconName::Flag)),
     };
-    let sub = PopupMenu::build(window, cx, move |sub, _, cx| {
-        irori_ui::play_status::menu(sub, &i, cx)
+    let sub = PopupMenu::build(window, cx, move |sub, window, cx| {
+        irori_ui::play_status::menu(sub, &i, window, cx)
     });
     menu = menu.item(PopupMenuItem::submenu(status_label, sub).icon(status_icon));
 

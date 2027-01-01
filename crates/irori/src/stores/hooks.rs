@@ -103,6 +103,7 @@ pub fn hooks(backend: &irori_services::Backend) -> Hooks {
         open_scrape_dialog: Some(Arc::new(|ids, window, cx| {
             irori_library::open_scrape_dialog(ids, None, window, cx);
         })),
+        open_new_play_status: Some(Arc::new(irori_library::open_new_play_status_dialog)),
         open_steam_store: Some(Arc::new(|_, cx| {
             irori_manage::request_store_runner(irori_core::Runner::Steam, cx);
             irori_ui::navigate(irori_ui::Route::Stores, cx);

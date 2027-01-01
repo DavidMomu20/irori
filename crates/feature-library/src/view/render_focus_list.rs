@@ -138,12 +138,12 @@ impl LibraryView {
         let key = id.key();
         let state = self.state_for(&game, false, cx);
         let status = models(cx).statuses.read(cx).get(&id).cloned();
-        let (minutes, last, play_status_val) = {
+        let (minutes, last, play_status) = {
             let lib = models(cx).library.read(cx);
             (
                 lib.playtime_minutes(&id),
                 lib.last_played(&id).map(str::to_string),
-                lib.user.play_status(&key),
+                play_status::look(&key, cx),
             )
         };
         let selecting = self.selection.is_active();
@@ -307,8 +307,7 @@ impl LibraryView {
                     .text_color(fg)
                     .child(label)
             };
-            let status_pill =
-                play_status_val.map(|st| pill(play_status::label(st), play_status::color(st, cx)));
+            let status_pill = play_status.map(|look| shrinking(pill(look.label, look.color)));
             let compat_pill = compat_badge.and_then(|b| {
                 b.tier
                     .map(|tier| crate::compat_badges::render_focus_pill(tier, pill_bg, cx))
@@ -399,6 +398,11 @@ impl LibraryView {
             )
             .into_any_element()
     }
+}
+
+/// A pill cut short with an ellipsis where the row has no room for it.
+fn shrinking(pill: gpui_kit::Div) -> gpui_kit::Div {
+    pill.flex_shrink(1.).min_w_0().truncate()
 }
 
 fn focus_accent_bar(ring: gpui_kit::Hsla) -> AnyElement {

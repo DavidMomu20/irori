@@ -59,6 +59,7 @@ pub use dialogs::duplicates::open_duplicates_dialog;
 pub use dialogs::edit_game::{EditTab, open_edit_game_dialog, open_edit_game_dialog_tab};
 pub use dialogs::fields::open_fields_dialog;
 pub use dialogs::metadata::open_metadata_dialog;
+pub use dialogs::play_status::open_new_play_status_dialog;
 pub use dialogs::scrape::{download_media_for_game, open_scrape_dialog};
 pub use dialogs::smart::open_smart_category_editor;
 pub use dialogs::views::{open_manage_views_dialog, open_save_view_dialog};

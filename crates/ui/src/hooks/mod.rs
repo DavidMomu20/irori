@@ -30,6 +30,7 @@ pub use addons::{
     packs_settings_panel, sidebar_pages, trial_bar_view,
 };
 pub use backups::{BackupsHooks, SaveBackupsPanelHandle, SyncSavesCallback};
+pub(crate) use dialogs::open_new_play_status;
 pub use dialogs::{
     add_to_library, before_launch, dismiss_steam_library_hint, download_launchbox, import_folder,
     install_game, open_add_emulated_game, open_add_game_in_prefix, open_aurelia_login,
@@ -96,6 +97,8 @@ pub struct Hooks {
     pub install_for_import: Option<InstallForImport>,
     /// Open the game-specific emulator and core selector.
     pub open_play_with: Option<GameFn>,
+    /// Open the dialog making a play status of the user's own, for a game.
+    pub open_new_play_status: Option<GameFn>,
     pub import_from_heroic: Option<ImportFn>,
     /// Open the "Set up emulation" guide.
     pub open_emulation_setup: Option<OpenFn>,

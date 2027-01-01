@@ -289,6 +289,7 @@ mod tests {
             PlayStatusRecord {
                 status: PlayStatus::Beaten,
                 since: "2026-10-21T12:00:00Z".into(),
+                custom: None,
             },
         );
         // A week shows its month.

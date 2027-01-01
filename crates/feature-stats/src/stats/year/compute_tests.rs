@@ -155,6 +155,7 @@ fn comebacks_new_games_and_beaten() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-06-21T12:00:00Z".into(),
+            custom: None,
         },
     );
     user.play_status.insert(
@@ -162,6 +163,7 @@ fn comebacks_new_games_and_beaten() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2025-06-21T12:00:00Z".into(),
+            custom: None,
         },
     );
     user.playtime.insert(

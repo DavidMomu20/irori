@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 mod auto_play;
+mod custom_status;
 mod helpers;
 mod service;
 pub use auto_play::AutoPlayRevert;
@@ -113,7 +114,9 @@ use irori_core::{GameId, util};
 use serde::{Deserialize, Serialize};
 
 use crate::journal::{self, Journal, JournalEntry, LeftOff, LegacyJournal};
-use crate::play_status::{self, EffectiveStatus, PlayStatus, PlayStatusRecord, StatusHistory};
+use crate::play_status::{
+    self, CustomStatus, EffectiveStatus, PlayStatus, PlayStatusRecord, StatusHistory,
+};
 use crate::smart_categories::{CategoryLook, CategoryRef, SmartCategory};
 
 /// Persisted shape. Game keys are `GameId::key()` strings.
@@ -144,6 +147,9 @@ pub struct UserData {
     pub store_hidden_imported: BTreeSet<String>,
     /// The play status the user set per game, with when they set it.
     pub play_status: BTreeMap<String, PlayStatusRecord>,
+    /// The play statuses the user made, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_statuses: BTreeMap<String, CustomStatus>,
     /// Every real change of each game's play status, oldest first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub status_history: StatusHistory,

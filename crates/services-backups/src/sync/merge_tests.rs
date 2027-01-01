@@ -132,6 +132,7 @@ fn status(s: PlayStatus, since: Millis) -> PlayStatusRecord {
     PlayStatusRecord {
         status: s,
         since: rfc(since),
+        custom: None,
     }
 }
 

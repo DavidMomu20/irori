@@ -418,6 +418,7 @@
   "ui.play_status.abandoned": "Abandoned",
   "ui.play_status.beaten": "Beaten",
   "ui.play_status.clear": "Clear status",
+  "ui.play_status.new": "New status…",
   "ui.play_status.not_played": "Not played",
   "ui.play_status.on_hold": "On hold",
   "ui.play_status.plan_to_play": "Plan to play",

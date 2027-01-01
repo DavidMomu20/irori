@@ -40,6 +40,27 @@ pub struct PlayStatusRecord {
     pub status: PlayStatus,
     /// RFC 3339 time the status was set.
     pub since: String,
+    /// Id of the user's own status ([`CustomStatus`]) the game is in, on top
+    /// of `status`, which is then that status's base. Kept apart so an Irori
+    /// without custom statuses still reads the file and shows the base.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<String>,
+}
+
+/// A play status the user made. Everything that needs to know what it means
+/// (stats, filters, shelves) goes by its `base`, which stays as it was
+/// created: changing it would rewrite which games were beaten in past years.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomStatus {
+    pub name: String,
+    pub base: PlayStatus,
+    /// A colour as collections store theirs (a name or `#rrggbb`); without
+    /// one it has its base's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour: Option<String>,
+    /// An icon as collections store theirs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// A game's status as filters and stats group it: the user's own, else
@@ -244,6 +265,7 @@ mod tests {
         let now = PlayStatusRecord {
             status: PlayStatus::Playing,
             since: "2026-01-01T10:00:00Z".into(),
+            custom: None,
         };
         assert_eq!(
             times_set(&changes, Some(&now), PlayStatus::Beaten),
@@ -253,6 +275,7 @@ mod tests {
         let old = PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2024-05-01T10:00:00Z".into(),
+            custom: None,
         };
         assert_eq!(
             times_set(&changes[..1], Some(&old), PlayStatus::Beaten),

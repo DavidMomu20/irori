@@ -216,6 +216,7 @@ fn goal_and_badges_reflect_play_style() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-03-01T12:00:00Z".into(),
+            custom: None,
         },
     );
     user.play_status.insert(
@@ -223,6 +224,7 @@ fn goal_and_badges_reflect_play_style() {
         PlayStatusRecord {
             status: PlayStatus::Beaten,
             since: "2026-05-01T12:00:00Z".into(),
+            custom: None,
         },
     );
     let review = compute(&sessions, 2026, &user, |_| None);

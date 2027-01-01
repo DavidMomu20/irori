@@ -391,6 +391,7 @@ mod tests {
                 status,
                 // Noon UTC is the same local day nearly everywhere.
                 since: format!("{since}T12:00:00Z"),
+                custom: None,
             },
         );
     }

@@ -193,7 +193,7 @@ struct OrganizeCtx<'a> {
     game: &'a Arc<GameInfo>,
     id: &'a GameId,
     collection_count: usize,
-    play_status: Option<irori_services::PlayStatus>,
+    play_status: Option<irori_ui::play_status::StatusLook>,
 }
 
 /// Append Pin-to-sidebar, Collections, active smart-collection toggle, and Play status items.
@@ -252,15 +252,12 @@ fn append_organize_items(
         ));
     }
     let status_id = id.clone();
-    let status_icon = super::menu_header::play_status_submenu_icon(current_play_status, cx);
+    let status_icon = super::menu_header::play_status_submenu_icon(current_play_status.as_ref());
     let status_label = match current_play_status {
-        Some(st) => {
-            let status_name = irori_ui::play_status::label(st);
-            t_args(
-                "library.menu.play_status_current",
-                &[("status", status_name.as_ref())],
-            )
-        }
+        Some(look) => t_args(
+            "library.menu.play_status_current",
+            &[("status", look.label.as_ref())],
+        ),
         None => irori_ui::play_status::title(),
     };
     menu.submenu_with_icon(
@@ -268,7 +265,7 @@ fn append_organize_items(
         status_label,
         window,
         cx,
-        move |sub, _, cx| irori_ui::play_status::menu(sub, &status_id, cx),
+        move |sub, window, cx| irori_ui::play_status::menu(sub, &status_id, window, cx),
     )
 }
 
@@ -314,7 +311,7 @@ pub(super) fn game_menu(
     let (playtime_minutes, current_play_status, collection_count) = {
         let lib = models(cx).library.read(cx);
         let playtime = lib.playtime_minutes(&id);
-        let status = lib.user.play_status(&key);
+        let status = irori_ui::play_status::look(&key, cx);
         (playtime, status, membership_count(&id, cx))
     };
     let plan = layout_commands(&state);

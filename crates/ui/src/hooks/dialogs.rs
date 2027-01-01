@@ -252,3 +252,13 @@ pub fn open_play_with(id: GameId, window: &mut Window, cx: &mut App) {
         open(id, window, cx);
     }
 }
+
+/// Make a play status of the user's own and put `id` in it.
+pub(crate) fn open_new_play_status(id: GameId, window: &mut Window, cx: &mut App) {
+    if let Some(open) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.open_new_play_status.clone())
+    {
+        open(id, window, cx);
+    }
+}

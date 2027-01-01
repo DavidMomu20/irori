@@ -10,8 +10,8 @@ use crate::play_status::{self, PlayStatus, PlayStatusRecord, StatusChange};
 use crate::smart_categories::{CategoryLook, CategoryRef};
 
 /// Set (or clear) the play status of `keys`, dated `now`. A game already
-/// in that status keeps the date it got it; every real change is added to
-/// its history.
+/// in that status keeps the date it got it, and only leaves the custom
+/// status it had; every real change is added to its history.
 pub(super) fn apply_play_status(
     d: &mut UserData,
     keys: &[String],
@@ -20,6 +20,9 @@ pub(super) fn apply_play_status(
 ) {
     for key in keys {
         if d.play_status(key) == status {
+            if let Some(record) = d.play_status.get_mut(key) {
+                record.custom = None;
+            }
             continue;
         }
         match status {
@@ -29,6 +32,7 @@ pub(super) fn apply_play_status(
                     PlayStatusRecord {
                         status,
                         since: now.to_string(),
+                        custom: None,
                     },
                 );
             }
