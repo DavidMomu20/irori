@@ -124,7 +124,7 @@ impl Palette {
                 .show_when_empty(true),
                 P::GameActions(open.game.id()),
             );
-            for (item, target) in game::rows(&open.game, open.status, &open.actions, open.caps) {
+            for (item, target) in game::rows(&open.game, &open.status, &open.actions, open.caps) {
                 b.push(item, target);
             }
         }

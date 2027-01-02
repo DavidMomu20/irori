@@ -16,13 +16,13 @@ use gpui_kit::{
 };
 use irori_core::{GameId, GameInfo, Runner};
 use irori_library::{Grouping, HiddenMode, InstallFilter};
-use irori_services::PlayStatus;
+use irori_services::play_status::StatusPick;
 use irori_settings_schema::settings::LibraryLayout;
 use irori_ui::Route;
 use irori_ui::i18n::t;
 use irori_ui::theme::SizeStep;
 
-pub(crate) use execute::run_target;
+pub(crate) use execute::{run_target, set_status};
 pub(crate) use view::{Host, PaletteView};
 
 use crate::strings::english;
@@ -39,7 +39,7 @@ fn kw(key: &'static str) -> [SharedString; 2] {
 /// with their place, and host/feature capabilities.
 struct OpenGame {
     game: Arc<GameInfo>,
-    status: Option<PlayStatus>,
+    status: game::StatusFacts,
     actions: Vec<(usize, irori_settings_schema::UserAction)>,
     caps: game::GameRowCaps,
 }
@@ -106,7 +106,7 @@ pub(crate) enum PaletteTarget {
     ImportSteamCollections,
     SteamSilentLaunch(bool),
     LaunchBox,
-    PlayStatus(GameId, Option<PlayStatus>),
+    PlayStatus(GameId, Option<StatusPick>),
     GroupByStatus(bool),
     Install(InstallFilter),
     FavouritesOnly(bool),

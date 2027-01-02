@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod auto_play;
 mod custom_status;
+pub use custom_status::DeletedStatus;
 mod helpers;
 mod service;
 pub use auto_play::AutoPlayRevert;

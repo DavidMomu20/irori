@@ -30,7 +30,6 @@ pub use addons::{
     packs_settings_panel, sidebar_pages, trial_bar_view,
 };
 pub use backups::{BackupsHooks, SaveBackupsPanelHandle, SyncSavesCallback};
-pub(crate) use dialogs::open_new_play_status;
 pub use dialogs::{
     add_to_library, before_launch, dismiss_steam_library_hint, download_launchbox, import_folder,
     install_game, open_add_emulated_game, open_add_game_in_prefix, open_aurelia_login,
@@ -38,6 +37,7 @@ pub use dialogs::{
     open_nexus_window, open_play_with, open_playtime_dialog, open_steam_library_hint, play_game,
     prepare_game, resolve_launch_error, show_unlocks, steam_library_hint_shown, uninstall,
 };
+pub(crate) use dialogs::{open_manage_play_statuses, open_new_play_status};
 pub use fomod::{
     FomodCallbacks, FomodClosedFn, FomodDoneFn, FomodErrFn, FomodLabels, FomodStepLabelFn,
     OpenFomodDialogFn, open_fomod_dialog_any,
@@ -97,8 +97,10 @@ pub struct Hooks {
     pub install_for_import: Option<InstallForImport>,
     /// Open the game-specific emulator and core selector.
     pub open_play_with: Option<GameFn>,
-    /// Open the dialog making a play status of the user's own, for a game.
-    pub open_new_play_status: Option<GameFn>,
+    /// Open the dialog making a play status of the user's own, for some games.
+    pub open_new_play_status: Option<GamesFn>,
+    /// Open the list of the user's own play statuses, to edit or delete them.
+    pub open_manage_play_statuses: Option<OpenFn>,
     pub import_from_heroic: Option<ImportFn>,
     /// Open the "Set up emulation" guide.
     pub open_emulation_setup: Option<OpenFn>,

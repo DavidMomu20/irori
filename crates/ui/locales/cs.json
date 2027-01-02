@@ -418,6 +418,7 @@
   "ui.play_status.abandoned": "Opuštěno",
   "ui.play_status.beaten": "Dohráno",
   "ui.play_status.clear": "Zrušit stav",
+  "ui.play_status.manage": "Spravovat stavy…",
   "ui.play_status.new": "Nový stav…",
   "ui.play_status.not_played": "Nehráno",
   "ui.play_status.on_hold": "Odloženo",

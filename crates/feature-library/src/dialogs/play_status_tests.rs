@@ -32,10 +32,23 @@ fn open(cx: &mut TestAppContext, game: &GameId) -> AnyWindowHandle {
 
 fn reopen(cx: &mut TestAppContext, window: AnyWindowHandle, game: &GameId) {
     cx.update_window(window, |_, window, cx| {
-        open_new_play_status_dialog(game.clone(), window, cx);
+        open_new_play_status_dialog(vec![game.clone()], window, cx);
     })
     .unwrap();
     settle(cx, window);
+}
+
+/// Run until the saved user data is as `is` says: edits run off the UI
+/// thread.
+fn wait_for(cx: &mut TestAppContext, what: &str, is: impl Fn(&irori_services::UserData) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let backend = cx.read(irori_ui::backend);
+    while !is(&backend.userdata.snapshot()) {
+        assert!(std::time::Instant::now() < deadline, "{what}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    cx.run_until_parked();
 }
 
 fn settle(cx: &mut TestAppContext, window: AnyWindowHandle) {
@@ -150,4 +163,54 @@ fn making_a_status_needs_a_free_name_and_a_base(cx: &mut TestAppContext) {
     let (_, status) = user.custom_status(&game.key()).expect("game in the status");
     assert_eq!((status.name.as_str(), status.base), ("A few rounds", None));
     assert_eq!(user.play_status(&game.key()), None);
+}
+
+#[gpui_kit::test]
+fn a_status_for_several_games_is_edited_deleted_and_brought_back(cx: &mut TestAppContext) {
+    crate::ui_tests::start(cx);
+    let games = [GameId::new(Runner::Gog, "3"), GameId::new(Runner::Gog, "4")];
+    let window = open(cx, &games[0]);
+    cx.update_window(window, |_, window, cx| {
+        window.close_dialog(cx);
+        open_new_play_status_dialog(games.to_vec(), window, cx);
+    })
+    .unwrap();
+    settle(cx, window);
+    let all_in = |name: &'static str| {
+        let keys = games.each_ref().map(GameId::key);
+        move |user: &irori_services::UserData| {
+            keys.iter()
+                .all(|key| user.custom_status(key).is_some_and(|(_, s)| s.name == name))
+        }
+    };
+
+    cx.simulate_input(window, "Co-op");
+    click(cx, window, "new-status-base-2");
+    click(cx, window, "new-status-create");
+    wait_for(cx, "never created", all_in("Co-op"));
+
+    // Editing keeps its own name free and its base out of reach.
+    cx.update_window(window, |_, window, cx| {
+        crate::open_manage_play_statuses_dialog(window, cx);
+    })
+    .unwrap();
+    settle(cx, window);
+    click(cx, window, "status-edit");
+    let mut vcx = VisualTestContext::from_window(window, cx);
+    assert!(vcx.debug_bounds("new-status-dialog").is_some());
+    assert!(vcx.debug_bounds("new-status-base-2").is_none());
+    cx.simulate_keystrokes(window, "end");
+    cx.simulate_input(window, " nights");
+    cx.simulate_keystrokes(window, "enter");
+    wait_for(cx, "never edited", all_in("Co-op nights"));
+    settle(cx, window);
+
+    click(cx, window, "status-delete");
+    let key = games[1].key();
+    wait_for(cx, "never deleted", |user| {
+        user.custom_statuses.is_empty() && user.play_status(&key) == Some(PlayStatus::Playing)
+    });
+    settle(cx, window);
+    click(cx, window, "status-undo");
+    wait_for(cx, "never brought back", all_in("Co-op nights"));
 }

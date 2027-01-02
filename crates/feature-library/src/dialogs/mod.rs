@@ -12,6 +12,7 @@ pub(crate) mod collection_tags;
 pub mod duplicates;
 pub mod edit_game;
 pub mod fields;
+pub mod manage_play_statuses;
 pub mod metadata;
 pub mod play_status;
 pub mod scrape;

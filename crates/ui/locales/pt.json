@@ -418,6 +418,7 @@
   "ui.play_status.abandoned": "Abandonado",
   "ui.play_status.beaten": "Concluído",
   "ui.play_status.clear": "Remover estado",
+  "ui.play_status.manage": "Gerir estados…",
   "ui.play_status.new": "Novo estado…",
   "ui.play_status.not_played": "Por jogar",
   "ui.play_status.on_hold": "Em pausa",

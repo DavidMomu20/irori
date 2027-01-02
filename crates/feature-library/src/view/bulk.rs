@@ -21,8 +21,9 @@ use gpui_kit::{
     SharedString, Styled as _, Window, div, rems,
 };
 use irori_core::{GameId, GameInfo, RemoveArgs, StatusKind};
+use irori_services::play_status::StatusPick;
 use irori_services::smart_categories::matches_rules_only;
-use irori_services::{CategoryRef, PlayStatus, UserDataService};
+use irori_services::{CategoryRef, UserDataService};
 use irori_settings_schema::settings::LibraryLayout;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
@@ -622,7 +623,7 @@ pub(super) fn count_title(one: &str, other: &str, games: &[Arc<GameInfo>]) -> Sh
 
 /// The `_one` or `_other` key of `keys` for `count`, with `count` and
 /// `args` filled in.
-pub(super) fn counted(keys: (&str, &str), count: usize, args: &[(&str, &str)]) -> SharedString {
+pub(crate) fn counted(keys: (&str, &str), count: usize, args: &[(&str, &str)]) -> SharedString {
     let count_text = count.to_string();
     let mut all: Vec<(&str, &str)> = vec![("count", &count_text)];
     all.extend_from_slice(args);
@@ -658,22 +659,31 @@ pub(crate) fn push_undo_notification(
     );
 }
 
-/// Set (or clear) the play status of the picked games, with an undo.
-fn set_statuses(
-    ids: Vec<GameId>,
-    status: Option<PlayStatus>,
-    window: &mut Window,
-    cx: &mut gpui_kit::App,
-) {
-    let message = match status {
-        Some(status) => counted(
-            (
-                "library.bulk.done.status_one",
-                "library.bulk.done.status_other",
-            ),
-            ids.len(),
-            &[("status", &irori_ui::play_status::label(status))],
+/// What a notification says after `count` games got the status `name`.
+pub(crate) fn status_message(name: &str, count: usize) -> SharedString {
+    counted(
+        (
+            "library.bulk.done.status_one",
+            "library.bulk.done.status_other",
         ),
+        count,
+        &[("status", name)],
+    )
+}
+
+/// Set (or clear) the play status of the picked games, with an undo.
+fn set_statuses(ids: Vec<GameId>, pick: Option<StatusPick>, window: &mut Window, cx: &mut App) {
+    let message = match &pick {
+        Some(StatusPick::BuiltIn(status)) => {
+            status_message(&irori_ui::play_status::label(*status), ids.len())
+        }
+        Some(StatusPick::Custom(id)) => {
+            let user = &models(cx).library.read(cx).user;
+            let Some(status) = user.custom_statuses.get(id) else {
+                return;
+            };
+            status_message(&status.name, ids.len())
+        }
         None => counted(
             (
                 "library.bulk.done.status_cleared_one",
@@ -686,7 +696,11 @@ fn set_statuses(
     edit_with_undo(
         ids,
         message,
-        move |u, ids| u.set_play_status_many(ids, status),
+        move |u, ids| match pick {
+            Some(StatusPick::BuiltIn(status)) => u.set_play_status_many(ids, Some(status)),
+            Some(StatusPick::Custom(id)) => u.set_custom_status(ids, &id),
+            None => u.set_play_status_many(ids, None),
+        },
         window,
         cx,
     );
@@ -695,7 +709,7 @@ fn set_statuses(
 /// Apply a bulk edit of library data off the UI thread and say so in a
 /// notification whose Undo restores every game's previous favourite,
 /// hidden, category and play-status values.
-fn edit_with_undo(
+pub(crate) fn edit_with_undo(
     ids: Vec<GameId>,
     message: SharedString,
     edit: impl FnOnce(&UserDataService, &[GameId]) + Send + 'static,

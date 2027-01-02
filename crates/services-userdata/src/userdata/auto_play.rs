@@ -21,7 +21,7 @@ fn auto_promote_playing(
 ) -> Option<AutoPlayRevert> {
     let eligible = match d.play_status(primary_key) {
         // A status that isn't about progress has nothing to move on from.
-        None => !d.uncounted_status.contains_key(primary_key),
+        None => d.custom_status(primary_key).is_none(),
         Some(status) => matches!(status, PlayStatus::NotPlayed | PlayStatus::PlanToPlay),
     };
     if !eligible {

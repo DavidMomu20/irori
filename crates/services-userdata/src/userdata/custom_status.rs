@@ -3,10 +3,32 @@
 //! which is all the rest of Irori needs to know, or none when the status
 //! has no base.
 
+use std::collections::BTreeMap;
+
 use irori_core::{GameId, util};
 
 use super::{UserData, UserDataService, apply_play_status};
-use crate::play_status::{CustomStatus, UncountedStatusRecord};
+use crate::play_status::{CustomStatus, StatusPick, UncountedStatusRecord};
+
+/// A deleted status and the games it had, to undo the deletion.
+#[derive(Debug, Clone)]
+pub struct DeletedStatus {
+    pub id: String,
+    pub status: CustomStatus,
+    games: BTreeMap<String, DeletedStatusGame>,
+}
+
+#[derive(Debug, Clone)]
+struct DeletedStatusGame {
+    since: String,
+    /// When its built-in status last changed. Another time means that the
+    /// user has picked a status for it since.
+    last_change: Option<String>,
+}
+
+fn last_change(d: &UserData, key: &str) -> Option<String> {
+    Some(d.status_history.get(key)?.last()?.at.clone())
+}
 
 impl UserData {
     /// The user's own status a game is in and its id. `None` when it has
@@ -30,6 +52,90 @@ impl UserData {
             .collect();
         util::sort_by_cached_key(&mut statuses, |(_, status)| status.name.to_lowercase());
         statuses
+    }
+
+    /// The status the user picked for a game, as menus mark it.
+    pub fn status_pick(&self, key: &str) -> Option<StatusPick> {
+        match self.custom_status(key) {
+            Some((id, _)) => Some(StatusPick::Custom(id.to_string())),
+            None => self.play_status(key).map(StatusPick::BuiltIn),
+        }
+    }
+
+    /// The status `id` with the games in it, kept to undo its deletion.
+    pub fn capture_custom_status(&self, id: &str) -> Option<DeletedStatus> {
+        let status = self.custom_statuses.get(id)?.clone();
+        let counted = self
+            .play_status
+            .iter()
+            .filter(|(_, r)| r.custom.as_deref() == Some(id))
+            .map(|(key, r)| (key, &r.since));
+        let uncounted = self
+            .uncounted_status
+            .iter()
+            .filter(|(_, r)| r.custom == id)
+            .map(|(key, r)| (key, &r.since));
+        let games = counted
+            .chain(uncounted)
+            .map(|(key, since)| {
+                let game = DeletedStatusGame {
+                    since: since.clone(),
+                    last_change: last_change(self, key),
+                };
+                (key.clone(), game)
+            })
+            .collect();
+        Some(DeletedStatus {
+            id: id.to_string(),
+            status,
+            games,
+        })
+    }
+
+    /// Delete the status `id`: its games go back to its base status, set when
+    /// they were, or to none when it has no base.
+    fn delete_custom_status(&mut self, id: &str) -> bool {
+        if self.custom_statuses.remove(id).is_none() {
+            return false;
+        }
+        for record in self.play_status.values_mut() {
+            if record.custom.as_deref() == Some(id) {
+                record.custom = None;
+            }
+        }
+        self.uncounted_status.retain(|_, r| r.custom != id);
+        true
+    }
+
+    /// Undo a deletion, leaving alone the games whose status the user has
+    /// changed since.
+    fn restore_custom_status(&mut self, deleted: &DeletedStatus) -> bool {
+        if self.custom_statuses.contains_key(&deleted.id) {
+            return false;
+        }
+        self.custom_statuses
+            .insert(deleted.id.clone(), deleted.status.clone());
+        for (key, game) in &deleted.games {
+            if self.play_status(key) != deleted.status.base
+                || self.custom_status(key).is_some()
+                || last_change(self, key) != game.last_change
+            {
+                continue;
+            }
+            match self.play_status.get_mut(key) {
+                Some(record) => record.custom = Some(deleted.id.clone()),
+                None => {
+                    self.uncounted_status.insert(
+                        key.clone(),
+                        UncountedStatusRecord {
+                            custom: deleted.id.clone(),
+                            since: game.since.clone(),
+                        },
+                    );
+                }
+            }
+        }
+        true
     }
 
     /// Move the status of `from` to `to`, unless that one has its own.
@@ -118,25 +224,58 @@ fn apply_custom_status(d: &mut UserData, keys: &[String], id: &str, now: &str) -
     true
 }
 
+/// The one game an edit is about, to announce just that one.
+fn only(games: &[GameId]) -> Option<&GameId> {
+    match games {
+        [game] => Some(game),
+        _ => None,
+    }
+}
+
 impl UserDataService {
-    /// Put a game, and every other copy of it, in one of the user's own
-    /// statuses.
-    pub fn set_custom_status(&self, game: &GameId, id: &str) {
+    /// Put games, and every other copy of them, in one of the user's own
+    /// statuses, in one change.
+    pub fn set_custom_status(&self, games: &[GameId], id: &str) {
         let now = util::now_rfc3339();
-        let keys = self.keys_with_copies(std::slice::from_ref(game));
-        self.update_if(Some(game), |d| apply_custom_status(d, &keys, id, &now));
+        let keys = self.keys_with_copies(games);
+        self.update_if(only(games), |d| apply_custom_status(d, &keys, id, &now));
     }
 
-    /// Create a status and put `game` in it, in one change. Returns its id.
-    pub fn create_custom_status(&self, status: CustomStatus, game: &GameId) -> String {
+    /// Create a status and put `games` in it, in one change. Returns its id.
+    pub fn create_custom_status(&self, status: CustomStatus, games: &[GameId]) -> String {
         let id = format!("p-{}", uuid::Uuid::new_v4().simple());
         let now = util::now_rfc3339();
-        let keys = self.keys_with_copies(std::slice::from_ref(game));
-        self.update_if(Some(game), |d| {
+        let keys = self.keys_with_copies(games);
+        self.update_if(only(games), |d| {
             d.custom_statuses.insert(id.clone(), status);
             apply_custom_status(d, &keys, &id, &now)
         });
         id
+    }
+
+    /// Change the name, colour and icon of a status. It keeps its base (see
+    /// [`CustomStatus`]).
+    pub fn edit_custom_status(&self, id: &str, edited: CustomStatus) {
+        self.update_if(None, |d| {
+            let Some(status) = d.custom_statuses.get_mut(id) else {
+                return false;
+            };
+            *status = CustomStatus {
+                base: status.base,
+                ..edited
+            };
+            true
+        });
+    }
+
+    /// Delete a status. Its games go back to its base status, or to none.
+    pub fn delete_custom_status(&self, id: &str) {
+        self.update_if(None, |d| d.delete_custom_status(id));
+    }
+
+    /// Undo [`Self::delete_custom_status`].
+    pub fn restore_custom_status(&self, deleted: &DeletedStatus) {
+        self.update_if(None, |d| d.restore_custom_status(deleted));
     }
 }
 
@@ -283,7 +422,10 @@ mod tests {
         );
         let service = UserDataService::load(EventBus::new());
         service.set_copy_groups(&[vec![gog.clone(), steam.clone()].into()]);
-        let id = service.create_custom_status(status("100%", PlayStatus::Beaten), &gog);
+        let id = service.create_custom_status(
+            status("100%", PlayStatus::Beaten),
+            std::slice::from_ref(&gog),
+        );
 
         let user = UserDataService::load(EventBus::new()).snapshot();
         for copy in [&gog, &steam] {
@@ -422,11 +564,90 @@ mod tests {
         let _ = irori_core::Paths::init(irori_core::Paths::under(dir.path()));
         let game = GameId::new(Runner::Gog, "uncounted");
         let service = UserDataService::load(EventBus::new());
-        let id = service.create_custom_status(status("A few rounds", None), &game);
+        let id =
+            service.create_custom_status(status("A few rounds", None), std::slice::from_ref(&game));
         assert!(service.auto_mark_playing(&game).is_none());
         let user = service.snapshot();
         assert_eq!(in_status(&user, &game.key()), Some(id.as_str()));
         assert_eq!(user.play_status(&game.key()), None);
+    }
+
+    #[test]
+    fn deleting_a_status_leaves_its_games_in_its_base() {
+        for (id, base) in [("done", Some(PlayStatus::Beaten)), ("rounds", None)] {
+            let (mut d, at) = (library_with_uncounted(), "2026-03-01T10:00:00Z");
+            let keys = ["gog:1".to_string()];
+            apply_custom_status(&mut d, &keys, id, at);
+            let before = serde_json::to_string(&d).unwrap();
+            let deleted = d.capture_custom_status(id).expect("it exists");
+
+            assert!(d.delete_custom_status(id));
+            assert!(!d.delete_custom_status(id));
+            assert_eq!(d.play_status("gog:1"), base);
+            assert_eq!(in_status(&d, "gog:1"), None);
+            assert!(d.uncounted_status.is_empty());
+            assert!(d.play_status.values().all(|r| r.since == at));
+
+            d.restore_custom_status(&deleted);
+            assert_eq!(serde_json::to_string(&d).unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn undoing_a_deletion_leaves_alone_the_games_changed_since() {
+        let later = "2026-05-01T10:00:00Z";
+        for id in ["done", "rounds"] {
+            let mut d = library_with_uncounted();
+            d.custom_statuses
+                .insert("other".into(), status("Other", PlayStatus::Beaten));
+            let key = |n: u32| [format!("gog:{n}")];
+            for n in 1..=4 {
+                apply_custom_status(&mut d, &key(n), id, "2026-03-01T10:00:00Z");
+            }
+            let deleted = d.capture_custom_status(id).unwrap();
+            d.delete_custom_status(id);
+            apply_play_status(&mut d, &key(1), Some(PlayStatus::Abandoned), later);
+            apply_custom_status(&mut d, &key(2), "other", later);
+            // Set and cleared again: back to no status, but by choice.
+            apply_play_status(&mut d, &key(3), Some(PlayStatus::Playing), later);
+            apply_play_status(&mut d, &key(3), None, "2026-06-01T10:00:00Z");
+
+            d.restore_custom_status(&deleted);
+            assert_eq!(d.play_status("gog:1"), Some(PlayStatus::Abandoned));
+            assert_eq!(in_status(&d, "gog:1"), None);
+            assert_eq!(in_status(&d, "gog:2"), Some("other"));
+            assert_eq!(d.status_pick("gog:3"), None);
+            assert_eq!(in_status(&d, "gog:4"), Some(id));
+        }
+    }
+
+    #[test]
+    fn many_games_change_status_at_once_and_an_edit_keeps_them_and_the_base() {
+        let dir = tempfile::tempdir().unwrap();
+        let _ = irori_core::Paths::init(irori_core::Paths::under(dir.path()));
+        let games: Vec<GameId> = (0..120)
+            .map(|n| GameId::new(Runner::Gog, format!("many-{n}")))
+            .collect();
+        let service = UserDataService::load(EventBus::new());
+        service.set_play_status_many(&games[..60], Some(PlayStatus::Beaten));
+        let before = service.capture(&games);
+        let id = service.create_custom_status(status("100%", PlayStatus::Beaten), &games);
+
+        service.edit_custom_status(&id, status("Everything", None));
+        let user = service.snapshot();
+        for game in &games {
+            let (_, custom) = user.custom_status(&game.key()).expect("in the status");
+            assert_eq!(custom.name, "Everything");
+            assert_eq!(custom.base, Some(PlayStatus::Beaten));
+            assert_eq!(user.status_history[&game.key()].len(), 1);
+        }
+
+        service.restore(&before);
+        let user = service.snapshot();
+        for (n, game) in games.iter().enumerate() {
+            let beaten = (n < 60).then_some(StatusPick::BuiltIn(PlayStatus::Beaten));
+            assert_eq!(user.status_pick(&game.key()), beaten);
+        }
     }
 
     #[test]

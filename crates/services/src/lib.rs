@@ -202,7 +202,7 @@ pub use steam_overlay::SteamLaunch;
 pub use store_facts::{DetailsReport, FetchedApply, ScoreFetchProgress, ScoreFetchReport};
 pub use store_registry::{StoreRegistryHandle, UnregisterStoreResult};
 pub use updates::*;
-pub use userdata::{BulkSnapshot, RemovedGame, UserData, UserDataService};
+pub use userdata::{BulkSnapshot, DeletedStatus, RemovedGame, UserData, UserDataService};
 pub use userdata_collections::CollectionMergeSummary;
 pub use web_downloads::{
     Aria2Status, DebridAccountInfo, DownloadSource, PostAction, SideloadBridge, SideloadCandidate,

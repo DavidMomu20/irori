@@ -249,7 +249,7 @@ pub(super) fn game_facts(game: &GameInfo, cx: &mut App) -> super::super::game::G
         .is_game_pinned(&id, library.snapshot.copies_of(&id));
     super::super::game::GameFacts {
         kind,
-        status: library.user.play_status(&id.key()),
+        status: super::super::game::StatusFacts::of(&library.user, &id.key()),
         favourite: library.is_favourite(&id),
         pinned,
         hidden: library.is_hidden(&id),

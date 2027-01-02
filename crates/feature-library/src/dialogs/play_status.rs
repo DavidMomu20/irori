@@ -1,13 +1,13 @@
-//! The "New status" dialog: a play status of the user's own, with a name, a
-//! colour, an icon and the built-in status it counts as, if any. Creating it
-//! puts the game it was opened for in it.
+//! The dialog making or editing a play status of the user's own, with a name,
+//! a colour, an icon and the built-in status it counts as, if any. Creating
+//! one puts the games it was opened for in it.
 
 use gpui_kit::component::dialog::Confirm;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window,
 };
@@ -23,6 +23,7 @@ use super::{
     CapsuleBtnExt as _, error_xs, field_block, muted_xs, open_modal_focused, primary_btn,
     selectable_pill, subscribe_enter, text,
 };
+use crate::view::bulk::{edit_with_undo, status_message};
 
 /// Longest name: menus and the game page show it in one line.
 const MAX_NAME_CHARS: usize = 30;
@@ -30,8 +31,23 @@ const MAX_NAME_CHARS: usize = 30;
 /// What a status counts as: a built-in one, or none of them.
 type Base = Option<PlayStatus>;
 
-pub(crate) struct NewStatusDialog {
-    game: GameId,
+pub(super) fn base_label(base: Base) -> SharedString {
+    base.map_or_else(
+        || t("library.play_status.counts_as_none"),
+        play_status::label,
+    )
+}
+
+/// What the dialog is for.
+enum Mode {
+    /// A new status for these games.
+    New(Vec<GameId>),
+    /// The status with this id.
+    Edit(String),
+}
+
+pub(crate) struct StatusDialog {
+    mode: Mode,
     name: Entity<InputState>,
     look: LookPickerState,
     /// Picked by hand, as it can't be changed once the status is made.
@@ -39,16 +55,22 @@ pub(crate) struct NewStatusDialog {
     _subscriptions: Vec<Subscription>,
 }
 
-impl NewStatusDialog {
-    fn new(game: GameId, window: &mut Window, cx: &mut Context<Self>) -> Self {
+impl StatusDialog {
+    fn new(
+        mode: Mode,
+        from: Option<&CustomStatus>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let name = cx.new(|cx| {
             InputState::new(window, cx)
+                .default_value(from.map(|s| s.name.clone()).unwrap_or_default())
                 .placeholder(t("library.play_status.name_placeholder"))
                 .validate(|name, _| name.chars().count() <= MAX_NAME_CHARS)
         });
         let look = LookPickerState::new(
-            None,
-            None,
+            from.and_then(|s| s.colour.clone()),
+            from.and_then(|s| s.icon.clone()),
             |this: &mut Self| &mut this.look,
             None,
             window,
@@ -56,20 +78,21 @@ impl NewStatusDialog {
         );
         Self {
             _subscriptions: vec![subscribe_enter(&name, window, cx, Self::submit)],
-            game,
+            mode,
             name,
             look,
-            base: None,
+            base: from.map(|s| s.base),
         }
     }
 
-    /// The name typed, when no status, built-in or not, has it yet.
+    /// The name typed, when no other status, built-in or not, has it.
     fn name_result(&self, cx: &App) -> Result<String, NameError> {
         let user = &models(cx).library.read(cx).user;
         let taken: Vec<String> = user
             .custom_statuses
-            .values()
-            .map(|status| status.name.clone())
+            .iter()
+            .filter(|(id, _)| !matches!(&self.mode, Mode::Edit(edited) if edited == *id))
+            .map(|(_, status)| status.name.clone())
             .chain(
                 EffectiveStatus::ALL
                     .into_iter()
@@ -89,39 +112,66 @@ impl NewStatusDialog {
             colour: self.look.colour.clone(),
             icon: self.look.icon.clone(),
         };
-        let (b, game) = (backend(cx), self.game.clone());
-        irori_ui::state::run_infallible(cx, async move {
-            b.userdata.create_custom_status(status, &game);
-        })
-        .detach();
         window.close_dialog(cx);
+        let b = backend(cx);
+        match &self.mode {
+            Mode::New(games) if games.len() > 1 => edit_with_undo(
+                games.clone(),
+                status_message(&status.name, games.len()),
+                move |userdata, games| {
+                    userdata.create_custom_status(status, games);
+                },
+                window,
+                cx,
+            ),
+            Mode::New(games) => {
+                let games = games.clone();
+                irori_ui::state::run_infallible(cx, async move {
+                    b.userdata.create_custom_status(status, &games);
+                })
+                .detach();
+            }
+            Mode::Edit(id) => {
+                let id = id.clone();
+                irori_ui::state::run_infallible(cx, async move {
+                    b.userdata.edit_custom_status(&id, status);
+                })
+                .detach();
+            }
+        }
     }
 
-    fn render_bases(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The choice of what the status counts as, or what was chosen once it
+    /// can't be changed.
+    fn render_bases(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let (Mode::Edit(_), Some(base)) = (&self.mode, self.base) {
+            return h_flex()
+                .gap_1p5()
+                .text_sm()
+                .children(base.map(|status| {
+                    Icon::new(play_status::icon(status))
+                        .xsmall()
+                        .text_color(play_status::color(status, cx))
+                }))
+                .child(base_label(base))
+                .into_any_element();
+        }
         let bases = PlayStatus::ALL.into_iter().map(Some).chain([None]);
         let pills = bases.enumerate().map(|(ix, base)| {
             let id = SharedString::from(format!("new-status-base-{ix}"));
-            selectable_pill(
-                id.clone(),
-                base.map_or_else(
-                    || t("library.play_status.counts_as_none"),
-                    play_status::label,
-                ),
-                self.base == Some(base),
-                cx,
-            )
-            .debug_selector(move || id.to_string())
-            .when_some(base, |pill, status| {
-                pill.child(
-                    Icon::new(play_status::icon(status))
-                        .xsmall()
-                        .text_color(play_status::color(status, cx)),
-                )
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.base = Some(base);
-                cx.notify();
-            }))
+            selectable_pill(id.clone(), base_label(base), self.base == Some(base), cx)
+                .debug_selector(move || id.to_string())
+                .when_some(base, |pill, status| {
+                    pill.child(
+                        Icon::new(play_status::icon(status))
+                            .xsmall()
+                            .text_color(play_status::color(status, cx)),
+                    )
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.base = Some(base);
+                    cx.notify();
+                }))
         });
         v_flex()
             .gap_1p5()
@@ -130,10 +180,11 @@ impl NewStatusDialog {
                 el.child(muted_xs(t("library.play_status.counts_as_none_hint"), cx))
             })
             .child(muted_xs(t("library.play_status.counts_as_hint"), cx))
+            .into_any_element()
     }
 }
 
-impl Render for NewStatusDialog {
+impl Render for StatusDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let name = self.name_result(cx);
         let colours = self
@@ -142,7 +193,7 @@ impl Render for NewStatusDialog {
         let icons = self
             .look
             .render_icon(|this: &mut Self| &mut this.look, None, cx);
-        let bases = self.render_bases(cx).into_any_element();
+        let bases = self.render_bases(cx);
         let max_height = (irori_ui::style::visible_size(window).height - window.rem_size() * 11.)
             .max(window.rem_size() * 9.);
         v_flex()
@@ -192,7 +243,10 @@ impl Render for NewStatusDialog {
                     .child(
                         primary_btn(
                             "new-status-create",
-                            t("library.categories.create"),
+                            t(match self.mode {
+                                Mode::New(_) => "library.categories.create",
+                                Mode::Edit(_) => "library.common.save",
+                            }),
                             cx.listener(|this, _, w, cx| this.submit(w, cx)),
                         )
                         .with_debug("new-status-create")
@@ -202,17 +256,31 @@ impl Render for NewStatusDialog {
     }
 }
 
-pub fn open_new_play_status_dialog(game: GameId, window: &mut Window, cx: &mut App) {
-    let view = cx.new(|cx| NewStatusDialog::new(game, window, cx));
+/// Make a status and put `games` in it.
+pub fn open_new_play_status_dialog(games: Vec<GameId>, window: &mut Window, cx: &mut App) {
+    let title = t("library.play_status.new_title");
+    open(title, Mode::New(games), None, window, cx);
+}
+
+/// Edit the status `id`.
+pub(super) fn open_edit_play_status_dialog(id: String, window: &mut Window, cx: &mut App) {
+    let user = models(cx).library.read(cx).user.clone();
+    if let Some(status) = user.custom_statuses.get(&id) {
+        let title = t("library.play_status.edit_title");
+        open(title, Mode::Edit(id), Some(status), window, cx);
+    }
+}
+
+fn open(
+    title: SharedString,
+    mode: Mode,
+    from: Option<&CustomStatus>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cx.new(|cx| StatusDialog::new(mode, from, window, cx));
     let focus = view.read(cx).name.clone();
-    open_modal_focused(
-        t("library.play_status.new_title"),
-        30.0,
-        view,
-        focus,
-        window,
-        cx,
-    );
+    open_modal_focused(title, 30.0, view, focus, window, cx);
 }
 
 #[cfg(test)]

@@ -32,7 +32,7 @@ fn open_game_context(cx: &App) -> Option<OpenGame> {
             Route::Game(id) => library
                 .snapshot
                 .get(id)
-                .map(|g| (g.clone(), library.user.play_status(&id.key()))),
+                .map(|g| (g.clone(), game::StatusFacts::of(&library.user, &id.key()))),
             _ => None,
         }
     }?;

@@ -418,6 +418,7 @@
   "ui.play_status.abandoned": "Abandonat",
   "ui.play_status.beaten": "Terminat",
   "ui.play_status.clear": "Șterge starea",
+  "ui.play_status.manage": "Gestionează stările…",
   "ui.play_status.new": "Stare nouă…",
   "ui.play_status.not_played": "Nejucat",
   "ui.play_status.on_hold": "În pauză",

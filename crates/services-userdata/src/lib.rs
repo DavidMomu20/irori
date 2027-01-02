@@ -37,5 +37,7 @@ pub use smart_categories::{
     SmartCategory,
 };
 pub use status::StatusRegistry;
-pub use userdata::{BulkSnapshot, RemovedGame, UserData, UserDataService, carry_over_playtime};
+pub use userdata::{
+    BulkSnapshot, DeletedStatus, RemovedGame, UserData, UserDataService, carry_over_playtime,
+};
 pub use userdata_collections::CollectionMergeSummary;

@@ -34,6 +34,14 @@ impl PlayStatus {
     ];
 }
 
+/// A status as the user picks it in a menu: a built-in one, or one of their
+/// own by its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StatusPick {
+    BuiltIn(PlayStatus),
+    Custom(String),
+}
+
 /// A game's play status and when the user set it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayStatusRecord {

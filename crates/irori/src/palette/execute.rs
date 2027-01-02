@@ -2,6 +2,8 @@
 //! reporting.
 
 use gpui_kit::{App, Window};
+use irori_core::GameId;
+use irori_services::play_status::StatusPick;
 use irori_ui::Route;
 
 use super::{PaletteTarget, viewer};
@@ -170,7 +172,7 @@ pub(crate) fn run_target(target: PaletteTarget, window: &mut Window, cx: &mut Ap
 fn run_game_target(target: PaletteTarget, window: &mut Window, cx: &mut App) {
     use PaletteTarget as P;
     use irori_ui::prefix_backup as pb;
-    let d = |id, f: fn(irori_core::GameId, &mut Window, &mut App), w: &mut Window, cx: &mut App| {
+    let d = |id, f: fn(GameId, &mut Window, &mut App), w: &mut Window, cx: &mut App| {
         w.defer(cx, move |w, cx| f(id, w, cx));
     };
     match target {
@@ -183,7 +185,7 @@ fn run_game_target(target: PaletteTarget, window: &mut Window, cx: &mut App) {
         P::Hide(id, on) => irori_game::ops::set_hidden(&id, on, cx),
         P::OpenFolder(id) => irori_game::ops::open_install_folder(&id, window, cx),
         P::CapturesFolder(id) => irori_game::ops::open_captures_folder(&id, window, cx),
-        P::PlayStatus(id, s) => irori_ui::play_status::set(&id, s, cx),
+        P::PlayStatus(id, s) => set_status(id, s, cx),
         P::SyncSaves(id) => irori_game::sync_saves_now(&id, window, cx),
         P::Trailer(id) => irori_ui_dialogs::trailer::toggle_trailer(&id, cx),
         P::EditMetadata(id) => window.defer(cx, move |w, cx| {
@@ -256,7 +258,7 @@ fn open_stores_tab(tab: &str, cx: &mut App) {
     navigate_clear_addon(Route::Stores, cx);
 }
 
-fn set_game_pinned(id: irori_core::GameId, on: bool, cx: &mut App) {
+fn set_game_pinned(id: GameId, on: bool, cx: &mut App) {
     let b = irori_ui::backend(cx);
     irori_ui::state::run_infallible(cx, async move {
         b.userdata.set_game_pinned(&id, on);
@@ -264,7 +266,7 @@ fn set_game_pinned(id: irori_core::GameId, on: bool, cx: &mut App) {
     .detach();
 }
 
-fn open_game_mods_sheet(id: irori_core::GameId, window: &mut Window, cx: &mut App) {
+fn open_game_mods_sheet(id: GameId, window: &mut Window, cx: &mut App) {
     if let Some(game) = irori_ui::backend(cx).game(&id)
         && let Some(sheet) = irori_ui::hooks::mod_hooks(cx).sheet
     {
@@ -298,4 +300,22 @@ fn report(
             });
         })
         .detach();
+}
+
+/// Do what a [`PaletteTarget::PlayStatus`] row says.
+pub(crate) fn set_status(id: GameId, pick: Option<StatusPick>, cx: &mut App) {
+    let status = match pick {
+        Some(StatusPick::Custom(custom)) => {
+            let b = irori_ui::backend(cx);
+            irori_ui::state::run_infallible(cx, async move {
+                b.userdata
+                    .set_custom_status(std::slice::from_ref(&id), &custom);
+            })
+            .detach();
+            return;
+        }
+        Some(StatusPick::BuiltIn(status)) => Some(status),
+        None => None,
+    };
+    irori_ui::play_status::set(&id, status, cx);
 }

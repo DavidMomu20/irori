@@ -1,4 +1,5 @@
 use super::*;
+use irori_services::PlayStatus;
 
 fn targets(install: Option<InstallFilter>, favourites: Option<bool>) -> Vec<String> {
     let mut targets = Vec::new();
@@ -221,7 +222,12 @@ fn installed_windows_games_offer_reshade_and_renodx() {
         ..Default::default()
     };
     let offers = |g: &GameInfo| {
-        let rows = game::rows(g, None, &[], game::GameRowCaps::default());
+        let rows = game::rows(
+            g,
+            &game::StatusFacts::default(),
+            &[],
+            game::GameRowCaps::default(),
+        );
         (
             rows.iter()
                 .any(|(_, target)| matches!(target, PaletteTarget::GraphicsMods(_))),
@@ -1112,7 +1118,10 @@ fn pass2_every_static_palette_command_resolves_i18n_has_icon_and_filters() {
         };
         let open = Some(OpenGame {
             game: open_game.clone(),
-            status: Some(PlayStatus::Playing),
+            status: game::StatusFacts {
+                current: Some(StatusPick::BuiltIn(PlayStatus::Playing)),
+                custom: Vec::new(),
+            },
             actions: vec![(
                 0,
                 irori_settings_schema::UserAction {
@@ -1474,6 +1483,47 @@ fn big_screen_matches_legacy_big_picture_and_console_keywords() {
             "Big Screen entry must match keyword {query:?}"
         );
     }
+}
+
+#[test]
+fn a_game_can_be_put_in_every_status_but_its_own() {
+    let custom = |name: &str| irori_services::play_status::CustomStatus {
+        name: name.into(),
+        base: None,
+        colour: None,
+        icon: None,
+    };
+    let game = GameInfo {
+        runner: Some(Runner::Gog),
+        app_name: "1".into(),
+        ..Default::default()
+    };
+    let picks = |current: Option<StatusPick>| -> Vec<Option<StatusPick>> {
+        let facts = game::StatusFacts {
+            current,
+            custom: vec![
+                ("a".into(), custom("Co-op")),
+                ("b".into(), custom("Rounds")),
+            ],
+        };
+        game::rows(&game, &facts, &[], game::GameRowCaps::default())
+            .into_iter()
+            .filter_map(|(_, target)| match target {
+                PaletteTarget::PlayStatus(_, pick) => Some(pick),
+                _ => None,
+            })
+            .collect()
+    };
+    let (a, b) = (
+        Some(StatusPick::Custom("a".into())),
+        Some(StatusPick::Custom("b".into())),
+    );
+    let none = picks(None);
+    assert_eq!(none.len(), PlayStatus::ALL.len() + 2);
+    assert!(none.contains(&a) && none.contains(&b) && !none.contains(&None));
+    // In one that counts as none, it can still be cleared.
+    let in_a = picks(a.clone());
+    assert!(!in_a.contains(&a) && in_a.contains(&b) && in_a.contains(&None));
 }
 
 #[test]

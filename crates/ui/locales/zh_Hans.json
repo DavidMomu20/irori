@@ -418,6 +418,7 @@
   "ui.play_status.abandoned": "已弃坑",
   "ui.play_status.beaten": "已通关",
   "ui.play_status.clear": "清除状态",
+  "ui.play_status.manage": "管理状态…",
   "ui.play_status.new": "新建状态…",
   "ui.play_status.not_played": "未玩",
   "ui.play_status.on_hold": "搁置",

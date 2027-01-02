@@ -294,7 +294,7 @@ pub(crate) fn run(target: PaletteTarget, cx: &mut App) {
         }
         PaletteTarget::Favourite(id, on) => b.userdata.set_favourite(&id, on),
         PaletteTarget::Hide(id, on) => b.userdata.set_hidden(&id, on),
-        PaletteTarget::PlayStatus(id, status) => irori_ui::play_status::set(&id, status, cx),
+        PaletteTarget::PlayStatus(id, status) => crate::palette::set_status(id, status, cx),
         PaletteTarget::SaveClip => crate::save_clip(&b),
         PaletteTarget::Refresh => irori_ui::models::refresh_library(false, cx),
         // These tell how they went in a window: the main one when it is

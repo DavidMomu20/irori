@@ -253,12 +253,22 @@ pub fn open_play_with(id: GameId, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Make a play status of the user's own and put `id` in it.
-pub(crate) fn open_new_play_status(id: GameId, window: &mut Window, cx: &mut App) {
+/// Make a play status of the user's own and put `ids` in it.
+pub(crate) fn open_new_play_status(ids: Vec<GameId>, window: &mut Window, cx: &mut App) {
     if let Some(open) = cx
         .try_global::<Hooks>()
         .and_then(|h| h.open_new_play_status.clone())
     {
-        open(id, window, cx);
+        open(ids, window, cx);
+    }
+}
+
+/// Edit or delete the play statuses the user made.
+pub(crate) fn open_manage_play_statuses(window: &mut Window, cx: &mut App) {
+    if let Some(open) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.open_manage_play_statuses.clone())
+    {
+        open(window, cx);
     }
 }

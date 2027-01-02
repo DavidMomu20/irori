@@ -8,7 +8,8 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::{App, SharedString};
 use irori_core::{GameInfo, HostPlatform, InstallPlatform, Runner, StatusKind};
-use irori_services::PlayStatus;
+use irori_services::play_status::{CustomStatus, StatusPick};
+use irori_services::{PlayStatus, UserData};
 use irori_settings_schema::UserAction;
 use irori_ui::i18n::{t, t_args};
 
@@ -71,12 +72,33 @@ fn title_entry(
     }
 }
 
-/// The rows for `game`, whose play status is `current` and whose own
+/// A game's play status and those of the user's own it can have.
+#[derive(Debug, Clone, Default)]
+pub(super) struct StatusFacts {
+    pub(super) current: Option<StatusPick>,
+    /// With their ids, in the order menus list them.
+    pub(super) custom: Vec<(String, CustomStatus)>,
+}
+
+impl StatusFacts {
+    pub(super) fn of(user: &UserData, key: &str) -> Self {
+        Self {
+            current: user.status_pick(key),
+            custom: user
+                .custom_statuses_by_name()
+                .into_iter()
+                .map(|(id, status)| (id.to_string(), status.clone()))
+                .collect(),
+        }
+    }
+}
+
+/// The rows for `game`, whose play status is in `status` and whose own
 /// actions are `actions` (with their place), in the order the palette lists
 /// them.
 pub(super) fn rows(
     game: &GameInfo,
-    current: Option<PlayStatus>,
+    status: &StatusFacts,
     actions: &[(usize, UserAction)],
     caps: GameRowCaps,
 ) -> Vec<(Entry, PaletteTarget)> {
@@ -123,22 +145,36 @@ pub(super) fn rows(
         irori_ui::play_status::title(),
         SharedString::new_static("play status"),
     ];
-    for status in PlayStatus::ALL.into_iter().filter(|s| current != Some(*s)) {
+    let built_in = PlayStatus::ALL.into_iter().map(|status| {
+        (
+            irori_ui::play_status::label(status),
+            irori_ui::play_status::icon(status),
+            StatusPick::BuiltIn(status),
+        )
+    });
+    let custom = status.custom.iter().map(|(id, custom)| {
+        (
+            custom.name.clone().into(),
+            irori_ui::categories::icon_by_name(custom.icon.as_deref(), IconName::Sparkles),
+            StatusPick::Custom(id.clone()),
+        )
+    });
+    for (label, icon, pick) in built_in.chain(custom) {
+        if status.current.as_ref() == Some(&pick) {
+            continue;
+        }
         push(
             Entry::new()
                 .label(t_args(
                     "shell.palette.play_status",
-                    &[
-                        ("title", title),
-                        ("status", &irori_ui::play_status::label(status)),
-                    ],
+                    &[("title", title), ("status", &label)],
                 ))
                 .keywords(status_kw.clone())
-                .icon(irori_ui::play_status::icon(status)),
-            PaletteTarget::PlayStatus(id.clone(), Some(status)),
+                .icon(icon),
+            PaletteTarget::PlayStatus(id.clone(), Some(pick)),
         );
     }
-    if current.is_some() {
+    if status.current.is_some() {
         push(
             Entry::new()
                 .label(t_args(
@@ -291,7 +327,7 @@ fn append_mod_and_prefix_rows(
 pub(super) struct GameFacts {
     /// Running, starting, installing…
     pub(super) kind: Option<StatusKind>,
-    pub(super) status: Option<PlayStatus>,
+    pub(super) status: StatusFacts,
     pub(super) favourite: bool,
     pub(super) pinned: bool,
     pub(super) hidden: bool,
@@ -385,7 +421,7 @@ pub(super) fn level_rows(game: &GameInfo, facts: &GameFacts) -> Vec<(Entry, Pale
         Entry::new().label(t(fav_key)).icon(IconName::Star),
         PaletteTarget::Favourite(id.clone(), !facts.favourite),
     );
-    out.extend(rows(game, facts.status, &facts.actions, facts.caps));
+    out.extend(rows(game, &facts.status, &facts.actions, facts.caps));
     use IconName as I;
     use PaletteTarget as P;
     let add = |out: &mut Vec<(Entry, PaletteTarget)>, l, k, i, t| {

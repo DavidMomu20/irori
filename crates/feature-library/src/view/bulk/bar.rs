@@ -3,9 +3,9 @@
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::tooltip::Tooltip;
-use irori_ui::UiColors;
 use irori_ui::components::{CapsuleBtn, CapsuleBtnVariant, Pill, PillTone, RowClickFn};
 use irori_ui::style::danger_menu_item;
+use irori_ui::{UiColors, play_status};
 use irori_ui_dialogs::settings_transfer;
 
 use super::*;
@@ -258,9 +258,9 @@ impl LibraryView {
             .outline()
             .rounded_full()
             .icon(IconName::Flag)
-            .label(irori_ui::play_status::title())
-            .dropdown_menu(move |menu, _, cx| {
-                irori_ui::play_status::menu_many_with(menu, status_ids.to_vec(), cx, set_statuses)
+            .label(play_status::title())
+            .dropdown_menu(move |menu, window, cx| {
+                play_status::menu_many_with(menu, status_ids.to_vec(), window, cx, set_statuses)
             });
 
         let favourite = {

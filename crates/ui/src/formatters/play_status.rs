@@ -13,7 +13,8 @@ use gpui_kit::{
     Styled as _, Window, div, px,
 };
 use irori_core::GameId;
-use irori_services::play_status::{CustomStatus, EffectiveStatus, PlayStatus};
+use irori_services::UserData;
+use irori_services::play_status::{CustomStatus, EffectiveStatus, PlayStatus, StatusPick};
 
 use crate::i18n::t;
 use crate::{backend, categories, hooks, models};
@@ -92,11 +93,16 @@ pub fn look(key: &str, cx: &App) -> Option<StatusLook> {
     if let Some((_, custom)) = user.custom_status(key) {
         return Some(custom_look(custom, cx));
     }
-    user.play_status(key).map(|status| StatusLook {
+    user.play_status(key)
+        .map(|status| built_in_look(status, cx))
+}
+
+fn built_in_look(status: PlayStatus, cx: &App) -> StatusLook {
+    StatusLook {
         label: label(status),
         color: color(status, cx),
         icon: icon(status),
-    })
+    }
 }
 
 fn custom_look(status: &CustomStatus, cx: &App) -> StatusLook {
@@ -108,41 +114,62 @@ fn custom_look(status: &CustomStatus, cx: &App) -> StatusLook {
     }
 }
 
-/// Put a game in one of the user's own statuses.
-fn set_custom(id: &GameId, status: String, cx: &mut App) {
-    let (b, id) = (backend(cx), id.clone());
-    crate::state::run_infallible(cx, async move {
-        b.userdata.set_custom_status(&id, &status);
+/// Add one checked item per status to `menu`, the built-in ones first, then
+/// one making a new status, one managing those the user made, and one
+/// clearing the status when there is one.
+pub fn menu(menu: PopupMenu, id: &GameId, window: &Window, cx: &App) -> PopupMenu {
+    menu_many_with(menu, vec![id.clone()], window, cx, |ids, pick, _, cx| {
+        let b = backend(cx);
+        crate::state::run_infallible(cx, async move {
+            match (pick, ids.first()) {
+                (Some(StatusPick::Custom(id)), _) => b.userdata.set_custom_status(&ids, &id),
+                (Some(StatusPick::BuiltIn(status)), Some(game)) => {
+                    b.userdata.set_play_status(game, Some(status));
+                }
+                (None, Some(game)) => b.userdata.set_play_status(game, None),
+                (_, None) => {}
+            }
+        })
+        .detach();
     })
-    .detach();
 }
 
-/// Add one checked item per status to `menu`, the built-in ones first, then
-/// one making a new status, and one clearing the status when there is one.
-pub fn menu(menu: PopupMenu, id: &GameId, window: &Window, cx: &App) -> PopupMenu {
+/// [`menu`] for several games. A status is checked when every one of them
+/// has it, and clearing is offered when any has one. Picks go to `on_pick`
+/// (with the games and the status, `None` to clear it), so callers can offer
+/// an undo.
+pub fn menu_many_with(
+    menu: PopupMenu,
+    ids: Vec<GameId>,
+    window: &Window,
+    cx: &App,
+    on_pick: impl Fn(Vec<GameId>, Option<StatusPick>, &mut Window, &mut App) + 'static,
+) -> PopupMenu {
+    let on_pick = Rc::new(on_pick);
     let user = models(cx).library.read(cx).user.clone();
-    let key = id.key();
-    let current = user.play_status(&key);
-    let custom = user.custom_status(&key).map(|(custom, _)| custom);
-    let pick = id.clone();
+    let current: Vec<Option<StatusPick>> =
+        ids.iter().map(|id| user.status_pick(&id.key())).collect();
+    let shared = current
+        .first()
+        .cloned()
+        .flatten()
+        .filter(|first| current.iter().all(|s| s.as_ref() == Some(first)));
     // The user can make more statuses than a small window has room for.
-    let mut menu = built_in_items(
-        menu.scrollable(true)
-            .max_h(crate::style::clamped_dropdown_max_h(24.0, window)),
-        current.filter(|_| custom.is_none()),
-        move |status, _, cx| set(&pick, Some(status), cx),
-    );
-    for (status_id, status) in user.custom_statuses_by_name() {
-        let look = custom_look(status, cx);
-        let (id, pick) = (id.clone(), status_id.to_string());
+    let mut menu = menu
+        .scrollable(true)
+        .max_h(crate::style::clamped_dropdown_max_h(24.0, window));
+    for (pick, look) in choices(&user, cx) {
+        let (ids, on_pick) = (ids.clone(), on_pick.clone());
         menu = menu.item(
             PopupMenuItem::new(look.label)
                 .icon(Icon::new(look.icon))
-                .checked(custom == Some(status_id))
-                .on_click(move |_, _, cx| set_custom(&id, pick.clone(), cx)),
+                .checked(shared.as_ref() == Some(&pick))
+                .on_click(move |_, window, cx| {
+                    on_pick(ids.clone(), Some(pick.clone()), window, cx);
+                }),
         );
     }
-    let new_for = id.clone();
+    let new_for = ids.clone();
     menu = menu.separator().item(
         PopupMenuItem::new(t("ui.play_status.new"))
             .icon(Icon::new(IconName::Plus))
@@ -150,71 +177,33 @@ pub fn menu(menu: PopupMenu, id: &GameId, window: &Window, cx: &App) -> PopupMen
                 hooks::open_new_play_status(new_for.clone(), window, cx);
             }),
     );
-    if current.is_some() || custom.is_some() {
-        let id = id.clone();
-        menu = menu.item(clear_item(move |_, cx| set(&id, None, cx)));
-    }
-    menu
-}
-
-/// Add the built-in statuses for several games to `menu`, and an item
-/// clearing the status. A status is checked when every one of them has it,
-/// and clearing is offered when any has one. Picks go to `on_pick` (with the
-/// games and the status, `None` to clear it), so callers can offer an undo.
-pub fn menu_many_with(
-    menu: PopupMenu,
-    ids: Vec<GameId>,
-    cx: &App,
-    on_pick: impl Fn(Vec<GameId>, Option<PlayStatus>, &mut Window, &mut App) + 'static,
-) -> PopupMenu {
-    let on_pick = Rc::new(on_pick);
-    let user = models(cx).library.read(cx).user.clone();
-    let statuses: Vec<Option<PlayStatus>> =
-        ids.iter().map(|id| user.play_status(&id.key())).collect();
-    let shared = statuses
-        .first()
-        .copied()
-        .flatten()
-        .filter(|first| statuses.iter().all(|s| *s == Some(*first)));
-    let (picked, pick) = (ids.clone(), on_pick.clone());
-    let mut menu = built_in_items(menu, shared, move |status, window, cx| {
-        pick(picked.clone(), Some(status), window, cx);
-    });
-    let any_set = ids
-        .iter()
-        .zip(&statuses)
-        .any(|(id, status)| status.is_some() || user.custom_status(&id.key()).is_some());
-    if any_set {
-        menu = menu.separator().item(clear_item(move |window, cx| {
-            on_pick(ids.clone(), None, window, cx);
-        }));
-    }
-    menu
-}
-
-/// Add one item per built-in status, `checked` marked.
-fn built_in_items(
-    mut menu: PopupMenu,
-    checked: Option<PlayStatus>,
-    on_pick: impl Fn(PlayStatus, &mut Window, &mut App) + 'static,
-) -> PopupMenu {
-    let on_pick = Rc::new(on_pick);
-    for status in PlayStatus::ALL {
-        let on_pick = on_pick.clone();
+    if !user.custom_statuses.is_empty() {
         menu = menu.item(
-            PopupMenuItem::new(label(status))
-                .icon(Icon::new(icon(status)))
-                .checked(checked == Some(status))
-                .on_click(move |_, window, cx| on_pick(status, window, cx)),
+            PopupMenuItem::new(t("ui.play_status.manage"))
+                .icon(Icon::new(IconName::Settings2))
+                .on_click(|_, window, cx| hooks::open_manage_play_statuses(window, cx)),
+        );
+    }
+    if current.iter().any(Option::is_some) {
+        menu = menu.item(
+            PopupMenuItem::new(t("ui.play_status.clear"))
+                .icon(Icon::new(IconName::X))
+                .on_click(move |_, window, cx| on_pick(ids.clone(), None, window, cx)),
         );
     }
     menu
 }
 
-fn clear_item(on_click: impl Fn(&mut Window, &mut App) + 'static) -> PopupMenuItem {
-    PopupMenuItem::new(t("ui.play_status.clear"))
-        .icon(Icon::new(IconName::X))
-        .on_click(move |_, window, cx| on_click(window, cx))
+/// Every status there is to pick, the built-in ones first.
+fn choices(user: &UserData, cx: &App) -> Vec<(StatusPick, StatusLook)> {
+    let built_in = PlayStatus::ALL
+        .into_iter()
+        .map(|status| (StatusPick::BuiltIn(status), built_in_look(status, cx)));
+    let custom = user
+        .custom_statuses_by_name()
+        .into_iter()
+        .map(|(id, status)| (StatusPick::Custom(id.to_string()), custom_look(status, cx)));
+    built_in.chain(custom).collect()
 }
 
 /// An outline pill naming the game's status after a dot in its colour,
