@@ -1,6 +1,8 @@
 //! Merging a restored backup's library data and playtime into what is
 //! already here, so an older backup never erases newer progress.
 
+use std::collections::BTreeSet;
+
 use irori_services::UserData;
 use irori_services::sessions::Session;
 
@@ -9,7 +11,8 @@ use super::{LibraryBackup, PlaytimeBackup};
 /// Add a backup's library data: favourites, hidden and removed games and
 /// category members are added to what is there; custom titles, art and ratings from
 /// the backup replace the current ones of the same game. A play status is
-/// taken when it was set later than the current one, and a goal only for a
+/// taken when it was set later than the current one, a status the user made
+/// comes back with its games when it was deleted, and a goal only for a
 /// year without one. A journal note is taken when it was written later than
 /// the current one of its id. Smart categories and the looks of manual ones come
 /// back where none of that id or name is left; ones edited since are kept.
@@ -32,15 +35,7 @@ pub(super) fn merge_library(d: &mut UserData, lib: &LibraryBackup) {
             d.overrides.insert(key.clone(), o.clone());
         }
     }
-    for (key, record) in &lib.play_status {
-        let newer = d
-            .play_status
-            .get(key)
-            .is_none_or(|current| later(&record.since, &current.since));
-        if newer {
-            d.play_status.insert(key.clone(), record.clone());
-        }
-    }
+    merge_statuses(d, lib);
     irori_services::play_status::merge_history(&mut d.status_history, &lib.status_history);
     for (year, goal) in &lib.backlog_goals {
         d.backlog_goals.entry(*year).or_insert(*goal);
@@ -78,6 +73,42 @@ pub(super) fn merge_library(d: &mut UserData, lib: &LibraryBackup) {
     }
     // A rule made since the backup stays as it is now.
     d.field_rules.merge_missing(&lib.field_rules);
+}
+
+/// See [`merge_library`].
+fn merge_statuses(d: &mut UserData, lib: &LibraryBackup) {
+    let mut back = BTreeSet::new();
+    for (id, status) in &lib.custom_statuses {
+        d.custom_statuses.entry(id.clone()).or_insert_with(|| {
+            back.insert(id.as_str());
+            status.clone()
+        });
+    }
+    // A game is in one of the two maps.
+    let newer = |d: &UserData, key: &str, since: &str| {
+        let counted = d.play_status.get(key).map(|r| &r.since);
+        let current = counted.or(d.uncounted_status.get(key).map(|r| &r.since));
+        current.is_none_or(|current| later(since, current))
+    };
+    for (key, record) in &lib.play_status {
+        if newer(d, key, &record.since) {
+            d.uncounted_status.remove(key);
+            d.play_status.insert(key.clone(), record.clone());
+        } else if let Some(current) = d.play_status.get_mut(key)
+            && current.custom.is_none()
+            && (current.status, &current.since) == (record.status, &record.since)
+            && record.custom.as_deref().is_some_and(|id| back.contains(id))
+        {
+            // Left in its base status when the one it was in was deleted.
+            current.custom.clone_from(&record.custom);
+        }
+    }
+    for (key, record) in &lib.uncounted_status {
+        if !lib.play_status.contains_key(key) && newer(d, key, &record.since) {
+            d.play_status.remove(key);
+            d.uncounted_status.insert(key.clone(), record.clone());
+        }
+    }
 }
 
 /// Whether RFC 3339 time `a` is after `b`; unreadable times are never later.

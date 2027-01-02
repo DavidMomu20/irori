@@ -64,7 +64,7 @@ use serde::{Deserialize, Serialize};
 use super::art::SyncedArtSlots;
 
 use irori_services::journal::{JournalEntry, LeftOff};
-use irori_services::play_status::PlayStatusRecord;
+use irori_services::play_status::{CustomStatus, PlayStatusRecord};
 use irori_services::sessions::Session;
 use irori_services::smart_categories::{CategoryLook, SmartCategory};
 use irori_services::userdata::{RemovedGame, UserData};
@@ -74,6 +74,8 @@ pub use irori_sync::crdt::{Lww, Millis, Reg, Seen};
 mod packs;
 #[path = "merge_playtime.rs"]
 mod playtime;
+#[path = "merge_status.rs"]
+mod status;
 #[path = "merge_view.rs"]
 mod view;
 pub use packs::{
@@ -83,6 +85,7 @@ pub use packs::{
     resolve_applied_pack_slots,
 };
 use playtime::{merge_playtime, union_sessions};
+use status::SharedStatusPick;
 pub use view::shared_overrides;
 use view::{View, adjust_view, differing, rules_from, rules_view, values};
 
@@ -96,6 +99,12 @@ pub struct Registers {
     pub removed: Lww<String, Option<RemovedGame>>,
     pub ratings: Lww<String, Option<u8>>,
     pub play_status: Lww<String, Option<PlayStatusRecord>>,
+    /// The play statuses the user made, by id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_statuses: Lww<String, Option<CustomStatus>>,
+    /// The one of those each game is in, by game key.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) custom_status_games: Lww<String, Option<SharedStatusPick>>,
     /// Whether each category exists (it may be empty).
     pub categories: Lww<String, bool>,
     /// Category name → game key → member.
@@ -180,6 +189,8 @@ impl Registers {
             max(&self.removed),
             max(&self.ratings),
             max(&self.play_status),
+            max(&self.custom_statuses),
+            max(&self.custom_status_games),
             max(&self.categories),
             self.category_games.values().map(max).max().unwrap_or(0),
             max(&self.overrides),
@@ -409,12 +420,17 @@ fn record_with_view(
     changed += note(&mut regs.hidden, &view.hidden, me, |_| plain);
     changed += note(&mut regs.removed, &view.removed, me, |_| plain);
     changed += note(&mut regs.ratings, &view.ratings, me, |_| plain);
+    let (_, held) = status::settled(regs);
     changed += note(
         &mut regs.play_status,
         &view.play_status,
         me,
         |v: &Option<PlayStatusRecord>| dating.at(v.as_ref().map(|r| r.since.as_str())),
     );
+    changed += note(&mut regs.custom_statuses, &view.custom_statuses, me, |_| {
+        plain
+    });
+    changed += status::note_picks(regs, &held, view, me, dating);
     changed += note(&mut regs.categories, &view.categories, me, |_| plain);
     let empty_members: BTreeMap<String, bool> = BTreeMap::new();
     let names: BTreeSet<String> = regs
@@ -533,6 +549,7 @@ pub fn merge_with_artwork(
     take_all!(removed, ConflictField::Custom);
     take_all!(ratings, ConflictField::Rating);
     take_all!(play_status, ConflictField::PlayStatus);
+    status::take_all(&mut regs, remotes, &mut lost);
     take_all!(categories, ConflictField::Category);
     take_all!(overrides, ConflictField::Custom);
     take_all!(backlog_goals, ConflictField::Goal);
@@ -666,7 +683,7 @@ pub fn merge_with_artwork(
         sessions,
         sessions_added,
         changed: changed + playtime_changed + history_added + rules_changed,
-        conflicts,
+        conflicts: status::once(conflicts),
         clock,
     }
 }

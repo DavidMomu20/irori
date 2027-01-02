@@ -423,3 +423,93 @@ fn backup_prefixes_round_trip_remaps_paths_and_remains_optional() {
     let parsed: Backup = serde_json::from_str(&text).unwrap();
     assert_eq!(parsed.prefixes, remapped.prefixes);
 }
+
+#[test]
+fn statuses_the_user_made_come_back_from_a_backup_with_their_games() {
+    use irori_services::play_status::{
+        CustomStatus, PlayStatus, PlayStatusRecord, UncountedStatusRecord,
+    };
+    let (old, new) = ("2026-12-01T10:00:00Z", "2026-12-20T10:00:00Z");
+    let status = |name: &str, base| CustomStatus {
+        name: name.into(),
+        base,
+        colour: None,
+        icon: None,
+    };
+    let counted = |status, custom: Option<&str>, since: &str| PlayStatusRecord {
+        status,
+        since: since.into(),
+        custom: custom.map(String::from),
+    };
+    let uncounted = |custom: &str, since: &str| UncountedStatusRecord {
+        custom: custom.into(),
+        since: since.into(),
+    };
+    let backup = Backup {
+        library: Some(LibraryBackup {
+            custom_statuses: [
+                ("done".into(), status("100%", Some(PlayStatus::Beaten))),
+                ("rounds".into(), status("Rounds", None)),
+            ]
+            .into(),
+            play_status: ["gog:1", "gog:2"]
+                .map(|key| (key.into(), counted(PlayStatus::Beaten, Some("done"), old)))
+                .into(),
+            uncounted_status: ["gog:3", "gog:4"]
+                .map(|key| (key.into(), uncounted("rounds", old)))
+                .into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let text = serde_json::to_string(&backup).unwrap();
+    let back: Backup = serde_json::from_str(&text).unwrap();
+    let lib = back.library.as_ref().unwrap();
+    let names = |d: &irori_services::UserData| {
+        ["gog:1", "gog:2", "gog:3", "gog:4"]
+            .map(|key| d.custom_status(key).map(|(_, status)| status.name.clone()))
+    };
+    let (done, rounds) = (Some("100%".to_string()), Some("Rounds".to_string()));
+
+    let mut empty = irori_services::UserData::default();
+    merge_library(&mut empty, lib);
+    let all = [&done, &done, &rounds, &rounds].map(Clone::clone);
+    assert_eq!(names(&empty), all);
+    assert_eq!(empty.play_status("gog:1"), Some(PlayStatus::Beaten));
+    assert_eq!(empty.play_status("gog:3"), None);
+
+    // Deleted since: back, with the games it left in its base.
+    let mut deleted = irori_services::UserData::default();
+    for key in ["gog:1", "gog:2"] {
+        let record = counted(PlayStatus::Beaten, None, old);
+        deleted.play_status.insert(key.into(), record);
+    }
+    merge_library(&mut deleted, lib);
+    assert_eq!(names(&deleted), all);
+
+    // Edited and changed since: all of it stays, in one status a game.
+    let mut changed = irori_services::UserData::default();
+    changed.custom_statuses.insert(
+        "done".into(),
+        status("Everything", Some(PlayStatus::Beaten)),
+    );
+    changed
+        .play_status
+        .insert("gog:1".into(), counted(PlayStatus::Beaten, None, old));
+    changed
+        .uncounted_status
+        .insert("gog:2".into(), uncounted("rounds", new));
+    changed
+        .play_status
+        .insert("gog:3".into(), counted(PlayStatus::Playing, None, new));
+    merge_library(&mut changed, lib);
+    assert_eq!(changed.custom_statuses["done"].name, "Everything");
+    assert_eq!(names(&changed), [None, rounds.clone(), None, rounds]);
+    assert_eq!(changed.play_status("gog:2"), None);
+    assert_eq!(changed.play_status("gog:3"), Some(PlayStatus::Playing));
+    assert!(!changed.uncounted_status.contains_key("gog:3"));
+
+    // Backups from before them restore as they did.
+    let before: LibraryBackup = serde_json::from_str(r#"{"favourites":["gog:1"]}"#).unwrap();
+    assert!(before.custom_statuses.is_empty() && before.uncounted_status.is_empty());
+}

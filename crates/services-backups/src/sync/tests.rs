@@ -27,6 +27,25 @@ fn other_device() -> DeviceFile {
             over: 0,
         },
     );
+    shared.registers.custom_statuses.insert(
+        "rounds".into(),
+        Reg {
+            value: serde_json::from_str(r#"{"name":"Rounds"}"#).unwrap(),
+            at: 1_790_000_000_000,
+            by: "deck".into(),
+            over: 0,
+        },
+    );
+    shared.registers.custom_status_games.insert(
+        GAME.into(),
+        Reg {
+            value: serde_json::from_str(r#"{"custom":"rounds","since":"2026-10-30T20:00:00Z"}"#)
+                .unwrap(),
+            at: 1_790_000_000_000,
+            by: "deck".into(),
+            over: 0,
+        },
+    );
     shared.sessions.push(sessions::Session {
         game: GAME.into(),
         started: "2026-10-30T20:00:00Z".into(),
@@ -96,6 +115,7 @@ fn syncs_with_another_device_through_a_folder() {
     let data = b.userdata.snapshot();
     assert!(data.favourites.contains(GAME));
     assert_eq!(data.ratings[GAME], 4);
+    assert_eq!(data.custom_status(GAME).unwrap().1.name, "Rounds");
     assert_eq!(data.playtime[GAME].total_minutes, 90);
     assert!(
         sessions::read_all()
@@ -111,6 +131,11 @@ fn syncs_with_another_device_through_a_folder() {
     .unwrap();
     assert_eq!(own.device.name, "Desk");
     assert!(own.shared.registers.favourites[GAME].value);
+    assert!(
+        own.shared.registers.custom_status_games[GAME]
+            .value
+            .is_some()
+    );
     assert_eq!(status.last_success, Some(report.at.clone()));
 
     // Nothing new: nothing changes and the playtime isn't added again.

@@ -4,11 +4,11 @@ use irori_services::play_status::PlayStatus;
 use irori_services::userdata::record_seconds;
 
 /// Minutes, as milliseconds after a fixed start.
-fn t(minutes: i64) -> Millis {
+pub(super) fn t(minutes: i64) -> Millis {
     1_790_000_000_000 + minutes * 60_000
 }
 
-fn rfc(ms: Millis) -> String {
+pub(super) fn rfc(ms: Millis) -> String {
     chrono::DateTime::from_timestamp_millis(ms)
         .unwrap()
         .to_rfc3339()
@@ -24,22 +24,22 @@ fn session(game: &str, started: Millis, seconds: u64) -> Session {
 }
 
 /// One computer, with what it keeps between syncs.
-struct Device {
+pub(super) struct Device {
     id: &'static str,
-    data: UserData,
+    pub(super) data: UserData,
     sessions: Vec<Session>,
-    registers: Registers,
+    pub(super) registers: Registers,
     known: BTreeSet<String>,
     clock: Millis,
     synced: Option<Millis>,
-    published: Shared,
+    pub(super) published: Shared,
     /// How far this computer's clock is off, in milliseconds.
     skew: Millis,
-    scope: Scope,
+    pub(super) scope: Scope,
 }
 
 impl Device {
-    fn new(id: &'static str) -> Self {
+    pub(super) fn new(id: &'static str) -> Self {
         Self {
             id,
             data: UserData::default(),
@@ -56,7 +56,7 @@ impl Device {
 
     /// What the periodic tick does between syncs: note changes as they
     /// happen, even with the sync folder out of reach.
-    fn tick(&mut self, now: Millis) {
+    pub(super) fn tick(&mut self, now: Millis) {
         let dating = Dating::for_now(self.synced, now + self.skew, self.clock);
         record(
             &mut self.registers,
@@ -68,7 +68,7 @@ impl Device {
         self.clock = self.clock.max(self.registers.newest());
     }
 
-    fn sync(&mut self, now: Millis, others: &[&Device]) -> Merged {
+    pub(super) fn sync(&mut self, now: Millis, others: &[&Device]) -> Merged {
         let incoming: Vec<Shared> = others
             .iter()
             .map(|d| self.scope.filter(&d.published))
@@ -116,7 +116,7 @@ impl Device {
         self.data.playtime.get(game).map_or(0, record_seconds)
     }
 
-    fn status(&self, game: &str) -> Option<PlayStatus> {
+    pub(super) fn status(&self, game: &str) -> Option<PlayStatus> {
         self.data.play_status(game)
     }
 }

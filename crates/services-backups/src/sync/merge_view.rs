@@ -7,11 +7,11 @@ use irori_core::game::{GameLink, GameOverrides};
 use irori_settings_schema::SyncArtworkMode;
 
 use irori_services::journal::LeftOff;
-use irori_services::play_status::PlayStatusRecord;
+use irori_services::play_status::{CustomStatus, PlayStatusRecord};
 use irori_services::smart_categories::{CategoryLook, SmartCategory};
 use irori_services::userdata::{MAX_RATING, RemovedGame, UserData};
 
-use super::{Lww, Registers, SharedNote, note_key};
+use super::{Lww, Registers, SharedNote, SharedStatusPick, note_key, status};
 
 /// The values the user sets, as maps from key to non-default value.
 #[derive(Debug, Default, PartialEq)]
@@ -20,6 +20,8 @@ pub(super) struct View {
     pub(super) hidden: BTreeMap<String, bool>,
     pub(super) ratings: BTreeMap<String, Option<u8>>,
     pub(super) play_status: BTreeMap<String, Option<PlayStatusRecord>>,
+    pub(super) custom_statuses: BTreeMap<String, Option<CustomStatus>>,
+    pub(super) custom_status_games: BTreeMap<String, Option<SharedStatusPick>>,
     pub(super) categories: BTreeMap<String, bool>,
     pub(super) category_games: BTreeMap<String, BTreeMap<String, bool>>,
     pub(super) overrides: BTreeMap<String, Option<GameOverrides>>,
@@ -70,11 +72,9 @@ impl View {
                 .filter(|(_, s)| **s > 0)
                 .map(|(k, s)| (k.clone(), Some(*s)))
                 .collect(),
-            play_status: d
-                .play_status
-                .iter()
-                .map(|(k, r)| (k.clone(), Some(r.clone())))
-                .collect(),
+            play_status: status::built_in(d),
+            custom_statuses: status::definitions(d),
+            custom_status_games: status::picks(d),
             categories: d.categories.keys().map(|k| (k.clone(), true)).collect(),
             category_games: d
                 .categories
@@ -160,11 +160,14 @@ impl View {
                 (name.clone(), members)
             })
             .collect();
+        let (play_status, custom_status_games) = status::settled(regs);
         Self {
             favourites: values(&regs.favourites),
             hidden: values(&regs.hidden),
             ratings: values(&regs.ratings),
-            play_status: values(&regs.play_status),
+            play_status,
+            custom_statuses: values(&regs.custom_statuses),
+            custom_status_games,
             categories,
             category_games,
             overrides: values(&regs.overrides),
@@ -195,6 +198,8 @@ impl View {
             + differing(&self.hidden, &other.hidden)
             + differing(&self.ratings, &other.ratings)
             + differing(&self.play_status, &other.play_status)
+            + differing(&self.custom_statuses, &other.custom_statuses)
+            + differing(&self.custom_status_games, &other.custom_status_games)
             + differing(&self.categories, &other.categories)
             + members(&self.category_games, &other.category_games)
             + differing(&self.overrides, &other.overrides)
@@ -245,11 +250,12 @@ impl View {
             .into_iter()
             .filter_map(|(k, s)| Some((k, s?.clamp(1, MAX_RATING))))
             .collect();
-        d.play_status = self
-            .play_status
-            .into_iter()
-            .filter_map(|(k, r)| Some((k, r?)))
-            .collect();
+        status::apply(
+            d,
+            self.custom_statuses,
+            self.play_status,
+            self.custom_status_games,
+        );
         d.categories = self
             .category_games
             .into_iter()

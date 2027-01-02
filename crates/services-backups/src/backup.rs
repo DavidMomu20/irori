@@ -40,7 +40,7 @@ use irori_services::{CategoryLook, LeftOff, SmartCategory, StatusHistory};
 use crate::Svc;
 use irori_services::backup_paths::{self, BackupOrigin, Remap};
 use irori_services::journal::Journal;
-use irori_services::play_status::PlayStatusRecord;
+use irori_services::play_status::{CustomStatus, PlayStatusRecord, UncountedStatusRecord};
 use irori_services::sessions::{self, Session};
 
 /// Marks a file as an Irori backup.
@@ -60,6 +60,12 @@ pub struct LibraryBackup {
     pub categories: BTreeMap<String, BTreeSet<String>>,
     pub overrides: BTreeMap<String, GameOverrides>,
     pub play_status: BTreeMap<String, PlayStatusRecord>,
+    /// The play statuses the user made, by id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_statuses: BTreeMap<String, CustomStatus>,
+    /// Games in one of those that counts as no built-in status.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub uncounted_status: BTreeMap<String, UncountedStatusRecord>,
     /// Every real change of each game's play status.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub status_history: StatusHistory,
@@ -330,6 +336,8 @@ impl Svc {
                 categories: user.categories.clone(),
                 overrides: user.overrides.clone(),
                 play_status: user.play_status.clone(),
+                custom_statuses: user.custom_statuses.clone(),
+                uncounted_status: user.uncounted_status.clone(),
                 status_history: user.status_history.clone(),
                 backlog_goals: user.backlog_goals.clone(),
                 ratings: user.ratings.clone(),
