@@ -642,7 +642,7 @@ fn categories_left_out_win_over_what_picks_their_games() {
     f.forget_category("Role-playing");
     assert!(f.excluded_categories.is_empty());
     f.toggle_excluded(&CategoryRef::Smart("s-1".into()));
-    f.forget_missing_smart(&user);
+    f.forget_missing(&user);
     assert!(!f.has_excluded_categories());
     // Nothing left out writes no key.
     let text = serde_json::to_string(&ViewFilter::default()).unwrap();
@@ -1198,4 +1198,132 @@ fn prefix_grouping_filtering_and_tool_hiding_work_deterministically() {
     assert_eq!(titles(&narrowed), vec!["Fallout", "Skyrim"]);
     filtered.reset_filters();
     assert!(filtered.prefix.is_none());
+}
+
+/// "100%" counts as Beaten, "Replay" as Plan to play, "Rounds" as none.
+fn user_with_own_statuses() -> UserData {
+    serde_json::from_str(
+        r#"{
+            "custom_statuses": {
+                "s1": {"name": "Rounds"},
+                "s2": {"name": "platinum", "base": "beaten"},
+                "s3": {"name": "100%", "base": "beaten"}
+            },
+            "play_status": {
+                "gog:1": {"status": "beaten", "since": "", "custom": "s2"},
+                "gog:2": {"status": "beaten", "since": ""},
+                "gog:3": {"status": "beaten", "since": "", "custom": "s3"},
+                "gog:4": {"status": "beaten", "since": "", "custom": "deleted"}
+            },
+            "uncounted_status": {
+                "gog:5": {"custom": "s1", "since": ""},
+                "gog:6": {"custom": "s1", "since": ""}
+            },
+            "playtime": {"gog:5": {"total_minutes": 90}, "gog:7": {"total_minutes": 30}}
+        }"#,
+    )
+    .unwrap()
+}
+
+fn games_for_own_statuses() -> LibrarySnapshot {
+    let game = |n: u32| game(Runner::Gog, &n.to_string(), &format!("Game {n}"), false);
+    LibrarySnapshot::new(
+        1,
+        irori_services::copies::Grouped {
+            entries: (1..=8).map(game).collect(),
+            ..Default::default()
+        },
+        HashMap::new(),
+    )
+}
+
+#[test]
+fn own_statuses_filter_apart_and_with_the_one_they_count_as() {
+    let (lib, user) = (games_for_own_statuses(), user_with_own_statuses());
+    let (stores, none) = ([Runner::Gog], HashSet::new());
+    let shown = |statuses: &[EffectiveStatus], own: &[&str]| {
+        let filter = ViewFilter {
+            statuses: statuses.iter().copied().collect(),
+            custom_statuses: own.iter().map(ToString::to_string).collect(),
+            ..Default::default()
+        };
+        let games = apply_in(
+            &filter,
+            &stores,
+            &lib,
+            &user,
+            &CategoryIndex::default(),
+            &none,
+            &none,
+        );
+        titles(&games).join(", ").replace("Game ", "")
+    };
+    assert_eq!(shown(&[EffectiveStatus::Beaten], &[]), "1, 2, 3, 4");
+    assert_eq!(shown(&[], &["s3"]), "3");
+    assert_eq!(shown(&[], &["s1"]), "5, 6");
+    assert_eq!(shown(&[], &["s1", "s2"]), "1, 5, 6");
+    // Only the one that was played counts as played.
+    assert_eq!(shown(&[EffectiveStatus::Played], &[]), "5, 7");
+    assert_eq!(shown(&[EffectiveStatus::Played], &["s3"]), "3, 5, 7");
+    // One deleted since doesn't leave the library empty.
+    assert_eq!(shown(&[], &["deleted"]), "1, 2, 3, 4, 5, 6, 7, 8");
+    assert_eq!(shown(&[EffectiveStatus::Played], &["deleted"]), "5, 7");
+}
+
+#[test]
+fn own_statuses_get_their_sections_after_the_one_they_count_as() {
+    let (lib, user) = (games_for_own_statuses(), user_with_own_statuses());
+    let mut games = lib.games.to_vec();
+    let sections: Vec<_> = group_by_status(&mut games, &user)
+        .into_iter()
+        .map(|g| (g.kind, titles(&games[g.range]).join(", ")))
+        .collect();
+    let own = |id: &str| GroupKind::CustomStatus(id.into());
+    let expected = [
+        (GroupKind::Status(EffectiveStatus::Played), "Game 7"),
+        // Together, played or not.
+        (own("s1"), "Game 5, Game 6"),
+        (GroupKind::Status(EffectiveStatus::NotPlayed), "Game 8"),
+        (GroupKind::Status(EffectiveStatus::Beaten), "Game 2, Game 4"),
+        (own("s3"), "Game 3"),
+        (own("s2"), "Game 1"),
+    ];
+    assert_eq!(
+        sections,
+        expected.map(|(kind, games)| (kind, games.to_string()))
+    );
+}
+
+#[test]
+fn own_statuses_are_kept_in_saved_filters_while_they_exist() {
+    let user = user_with_own_statuses();
+    let old: ViewFilter = serde_json::from_str(r#"{"statuses": ["beaten"]}"#).unwrap();
+    assert!(old.custom_statuses.is_empty());
+    assert!(
+        !serde_json::to_string(&old)
+            .unwrap()
+            .contains("custom_statuses")
+    );
+
+    let mut f = ViewFilter {
+        custom_statuses: ["deleted".to_string(), "s3".to_string()].into(),
+        ..old
+    };
+    let text = serde_json::to_string(&f).unwrap();
+    assert_eq!(serde_json::from_str::<ViewFilter>(&text).unwrap(), f);
+    assert_eq!(f.active_count(), 1);
+    let described = f.describe(&user);
+    assert_eq!(described.len(), 1);
+    assert!(described[0].ends_with("100%"), "{described:?}");
+
+    // A smart category can't hold it, nor the one picked with it.
+    let (smart, rest) = crate::categories::smart_from_view("Done", &f);
+    assert!(smart.rules.is_empty());
+    assert_eq!(rest.describe(&user), described);
+
+    f.forget_missing(&user);
+    assert_eq!(f.custom_statuses, ["s3".to_string()].into());
+    f.statuses.clear();
+    crate::chips::remove_filter_chip(&mut f, crate::chips::FilterChipKind::Statuses);
+    assert_eq!(f, ViewFilter::default());
 }

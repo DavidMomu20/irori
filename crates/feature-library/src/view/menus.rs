@@ -311,7 +311,7 @@ pub(super) fn game_menu(
     let (playtime_minutes, current_play_status, collection_count) = {
         let lib = models(cx).library.read(cx);
         let playtime = lib.playtime_minutes(&id);
-        let status = irori_ui::play_status::look(&key, cx);
+        let status = irori_ui::play_status::look(lib.user.status_pick(&key), cx);
         (playtime, status, membership_count(&id, cx))
     };
     let plan = layout_commands(&state);

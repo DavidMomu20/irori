@@ -21,8 +21,10 @@ use gpui_kit::{
 };
 use irori_core::{InstallPlatform, Runner};
 use irori_services::EffectiveStatus;
+use irori_services::play_status::StatusPick;
 use irori_ui::i18n::{t, t_args};
-use irori_ui::{models, play_status};
+use irori_ui::models;
+use irori_ui::play_status::{self, StatusLook};
 
 mod drilldown;
 mod drilldown_rows;
@@ -38,7 +40,7 @@ use widgets::{
 };
 
 use crate::filter::{self, AccountFilter, ViewFilter};
-use crate::value_search::{self, ValueCache};
+use crate::value_search::{self, Value, ValueCache};
 
 /// Natural player-centric display order for play statuses (`Playing` first).
 const STATUS_ORDER: [EffectiveStatus; 7] = [
@@ -524,24 +526,42 @@ impl FiltersPanel {
     }
 
     /// Open section with coloured semantic icon pills for each play status in
-    /// natural order (`Playing` first); single-select.
+    /// natural order (`Playing` first), then the user's own by name;
+    /// single-select.
     fn render_statuses(&self, f: &ViewFilter, cx: &mut Context<Self>) -> AnyElement {
         let model = self.model.clone();
-        let pills = STATUS_ORDER.into_iter().map(|status| {
+        let user = models(cx).library.read(cx).user.clone();
+        let built_in = STATUS_ORDER.into_iter().map(|status| {
+            let look = StatusLook {
+                label: play_status::label(status),
+                color: play_status::color(status, cx),
+                icon: play_status::icon(status),
+            };
+            (format!("{status:?}"), Value::Status(status), look)
+        });
+        let custom = user
+            .custom_statuses_by_name()
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let look = play_status::look(Some(StatusPick::Custom(id.to_string())), cx)?;
+                Some((id.to_string(), Value::CustomStatus(id.to_string()), look))
+            });
+        let pills = built_in.chain(custom).map(|(id, value, look)| {
             let model = model.clone();
             status_filter_chip(
-                SharedString::from(format!("play-status-{status:?}")),
-                status,
-                f.statuses.contains(&status),
+                SharedString::from(format!("play-status-{id}")),
+                look,
+                value.is_picked(f),
                 move |_, cx| {
+                    let value = value.clone();
                     model.update(cx, |m, cx| {
                         m.update(
                             move |f| {
-                                if f.statuses.len() == 1 && f.statuses.contains(&status) {
-                                    f.statuses.clear();
-                                } else {
-                                    f.statuses.clear();
-                                    f.statuses.insert(status);
+                                let picked = f.statuses.len() + f.custom_statuses.len();
+                                let only = picked == 1 && value.is_picked(f);
+                                f.clear_statuses();
+                                if !only {
+                                    value.toggle(f);
                                 }
                             },
                             cx,

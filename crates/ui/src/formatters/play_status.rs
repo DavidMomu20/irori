@@ -87,14 +87,15 @@ pub struct StatusLook {
     pub icon: IconName,
 }
 
-/// How the status set for the game with this key shows; `None` without one.
-pub fn look(key: &str, cx: &App) -> Option<StatusLook> {
-    let user = &models(cx).library.read(cx).user;
-    if let Some((_, custom)) = user.custom_status(key) {
-        return Some(custom_look(custom, cx));
+/// How a status shows; `None` without one, or for one the user deleted.
+pub fn look(pick: Option<StatusPick>, cx: &App) -> Option<StatusLook> {
+    match pick? {
+        StatusPick::BuiltIn(status) => Some(built_in_look(status, cx)),
+        StatusPick::Custom(id) => {
+            let user = &models(cx).library.read(cx).user;
+            Some(custom_look(user.custom_statuses.get(&id)?, cx))
+        }
     }
-    user.play_status(key)
-        .map(|status| built_in_look(status, cx))
 }
 
 fn built_in_look(status: PlayStatus, cx: &App) -> StatusLook {
@@ -210,7 +211,8 @@ fn choices(user: &UserData, cx: &App) -> Vec<(StatusPick, StatusLook)> {
 /// opening [`menu`]. Without a status it reads "Set status". Long names
 /// are cut short to fit the row it sits in.
 pub fn button(element_id: impl Into<ElementId>, id: &GameId, cx: &App) -> AnyElement {
-    let (text, dot) = match look(&id.key(), cx) {
+    let pick = models(cx).library.read(cx).user.status_pick(&id.key());
+    let (text, dot) = match look(pick, cx) {
         Some(look) => (look.label, look.color),
         None => (t("ui.play_status.set"), cx.theme().muted_foreground),
     };

@@ -94,6 +94,8 @@ pub enum Value {
     /// A local eXo collection id (`"eXoDOS"`, `"eXoWin9x"`, etc.).
     ExoCollection(String),
     Status(EffectiveStatus),
+    /// A status the user made, by id.
+    CustomStatus(String),
     GameMode(GameMode),
     Controller(ControllerSupport),
     /// A genre by its [`genre_key`], with the name the library shows.
@@ -119,7 +121,7 @@ impl Value {
             Value::Platform(_) => Section::Platform,
             Value::Store(_) => Section::Store,
             Value::System(_) | Value::ExoCollection(_) => Section::System,
-            Value::Status(_) => Section::Status,
+            Value::Status(_) | Value::CustomStatus(_) => Section::Status,
             Value::GameMode(_) => Section::GameMode,
             Value::Controller(_) => Section::Controller,
             Value::Genre { .. } => Section::Genre,
@@ -143,6 +145,7 @@ impl Value {
                 .iter()
                 .any(|x| x.eq_ignore_ascii_case(c)),
             Value::Status(s) => filter.statuses.contains(s),
+            Value::CustomStatus(id) => filter.custom_statuses.contains(id),
             Value::GameMode(m) => filter.modes.contains(m),
             Value::Controller(c) => filter.controller == Some(*c),
             Value::Genre { key, .. } => filter.genres.iter().any(|g| genre_key(g) == *key),
@@ -197,6 +200,7 @@ impl Value {
                 );
             }
             Value::Status(s) => toggle_set(&mut filter.statuses, *s),
+            Value::CustomStatus(id) => toggle_set(&mut filter.custom_statuses, id.clone()),
             Value::GameMode(m) => toggle_set(&mut filter.modes, *m),
             Value::Controller(c) => {
                 filter.controller = (filter.controller != Some(*c)).then_some(*c);
@@ -278,6 +282,7 @@ pub fn candidates(
     let mut systems: BTreeMap<String, usize> = BTreeMap::new();
     let mut exo_collections: BTreeMap<String, usize> = BTreeMap::new();
     let mut statuses: BTreeMap<EffectiveStatus, usize> = BTreeMap::new();
+    let mut custom_statuses: HashMap<&str, usize> = HashMap::new();
     // key → (first name seen, count)
     let mut genres: HashMap<String, (String, usize)> = HashMap::new();
     let mut tags: HashMap<String, (String, usize)> = HashMap::new();
@@ -293,6 +298,9 @@ pub fn candidates(
             *exo_collections.entry(exo.clone()).or_default() += 1;
         }
         *statuses.entry(user.effective_status(&key)).or_default() += 1;
+        if let Some((id, _)) = user.custom_status(&key) {
+            *custom_statuses.entry(id).or_default() += 1;
+        }
         count_names(&mut genres, &g.genres, genre_key);
         count_names(&mut tags, library.store_tags(g), tag_key);
     }
@@ -313,6 +321,11 @@ pub fn candidates(
             .into_iter()
             .map(|(s, n)| Candidate::new(Value::Status(s), (labels.status)(s), n)),
     );
+    // Also those without games, as the panel does with the built-in ones.
+    out.extend(user.custom_statuses.iter().map(|(id, status)| {
+        let games = custom_statuses.get(id.as_str()).copied().unwrap_or(0);
+        Candidate::new(Value::CustomStatus(id.clone()), status.name.clone(), games)
+    }));
     out.extend(genres.into_iter().map(|(key, (name, n))| {
         Candidate::new(
             Value::Genre {

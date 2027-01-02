@@ -6,9 +6,10 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, rems,
+    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, rems,
 };
+use irori_services::play_status::StatusPick;
 use irori_ui::components::SystemLogo;
 use irori_ui::i18n::t;
 use irori_ui::theme::UiColors;
@@ -17,6 +18,15 @@ use irori_ui::{models, play_status};
 use super::LibraryView;
 use crate::filter::{self, GroupKind};
 use crate::grid;
+
+fn status_dot(colour: Hsla) -> AnyElement {
+    div()
+        .flex_none()
+        .size_2()
+        .rounded_full()
+        .bg(colour)
+        .into_any_element()
+}
 
 impl LibraryView {
     /// A section's heading: its status dot, console SVG logo, category icon,
@@ -29,14 +39,14 @@ impl LibraryView {
         let icon_mark = |icon, color| Icon::new(icon).small().text_color(color).into_any_element();
         let (mark, name): (AnyElement, Option<SharedString>) = match group.kind.clone() {
             GroupKind::Status(status) => (
-                div()
-                    .flex_none()
-                    .size_2()
-                    .rounded_full()
-                    .bg(play_status::color(status, cx))
-                    .into_any_element(),
+                status_dot(play_status::color(status, cx)),
                 Some(play_status::label(status)),
             ),
+            GroupKind::CustomStatus(id) => {
+                let look = play_status::look(Some(StatusPick::Custom(id.to_string())), cx);
+                let colour = look.as_ref().map_or(c.muted, |look| look.color);
+                (status_dot(colour), look.map(|look| look.label))
+            }
             GroupKind::Category(Some((category, name))) => {
                 let user = &models(cx).library.read(cx).user;
                 let look = user.category_look(&category);
@@ -129,6 +139,7 @@ impl LibraryView {
                     ),
                     GroupKind::Category(None) => (IconName::Tag, t("library.filter.uncategorized")),
                     GroupKind::Status(_)
+                    | GroupKind::CustomStatus(_)
                     | GroupKind::Category(Some(_))
                     | GroupKind::System(Some(_)) => unreachable!(),
                 };

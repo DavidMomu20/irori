@@ -183,3 +183,28 @@ fn panel_candidates_find_zero_count_statuses_static_filters_and_sort_group() {
     Value::Group(Grouping::Store).toggle(&mut filter);
     assert_eq!(filter.group, Grouping::None);
 }
+
+#[test]
+fn finds_the_users_own_statuses_even_without_games() {
+    let (lib, mut user) = sample();
+    user.custom_statuses = serde_json::from_str(
+        r#"{"a": {"name": "¿Unas Partidas?"}, "b": {"name": "100%", "base": "beaten"}}"#,
+    )
+    .unwrap();
+    user.play_status.insert(
+        "steam:1".into(),
+        serde_json::from_str(r#"{"status": "beaten", "since": "", "custom": "b"}"#).unwrap(),
+    );
+    let values = all(&lib, &user);
+    let found = find(&values, "100");
+    assert_eq!((found[0].label.as_str(), found[0].count), ("100%", 1));
+    let none = find(&values, "partidas")[0].clone();
+    assert_eq!(none.count, 0);
+    assert_eq!(none.value.section(), Section::Status);
+    let mut filter = ViewFilter::default();
+    none.value.toggle(&mut filter);
+    assert!(none.value.is_picked(&filter));
+    assert_eq!(filter.custom_statuses, ["a".to_string()].into());
+    none.value.toggle(&mut filter);
+    assert_eq!(filter, ViewFilter::default());
+}

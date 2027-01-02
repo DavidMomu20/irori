@@ -15,6 +15,7 @@ use gpui_kit::assets::IconName;
 use irori_core::{GameId, Runner};
 use irori_services::{CategoryIndex, LibrarySnapshot, LibrarySort, StoreFilter, UserData};
 use irori_ui::i18n::{t, t_args};
+use irori_ui::play_status::label;
 
 use crate::filter::{
     self, CategoryFilter, Grouping, HiddenMode, InstallFilter, ReleaseWindow, ViewFilter,
@@ -628,11 +629,7 @@ pub fn active_filter_chips(
     push_joined(
         &mut out,
         FilterChipKind::Statuses,
-        filter
-            .statuses
-            .iter()
-            .map(|s| irori_ui::play_status::label(*s).to_string())
-            .collect(),
+        status_names(filter, user),
     );
     if let Some(age) = filter.max_age {
         let key = if filter.include_unrated {
@@ -740,6 +737,16 @@ pub fn active_filter_chips(
     out
 }
 
+/// Names of the picked play statuses, then of the user's own.
+fn status_names(filter: &ViewFilter, user: &UserData) -> Vec<String> {
+    let built_in = filter.statuses.iter().map(|s| label(*s).to_string());
+    let custom = filter
+        .custom_statuses
+        .iter()
+        .filter_map(|id| Some(user.custom_statuses.get(id)?.name.clone()));
+    built_in.chain(custom).collect()
+}
+
 /// Clear the single filter criterion represented by `kind` without disturbing
 /// other active criteria, search text, sorting, or grouping.
 pub fn remove_filter_chip(filter: &mut ViewFilter, kind: FilterChipKind) {
@@ -760,7 +767,7 @@ pub fn remove_filter_chip(filter: &mut ViewFilter, kind: FilterChipKind) {
         FilterChipKind::ReleaseYears => filter.release_years.clear(),
         FilterChipKind::Systems => filter.systems.clear(),
         FilterChipKind::ExoCollections => filter.exo_collections.clear(),
-        FilterChipKind::Statuses => filter.statuses.clear(),
+        FilterChipKind::Statuses => filter.clear_statuses(),
         FilterChipKind::MaxAge => {
             filter.max_age = None;
             filter.include_unrated = false;

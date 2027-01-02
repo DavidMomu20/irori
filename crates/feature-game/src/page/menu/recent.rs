@@ -65,7 +65,7 @@ pub(super) fn build_recent_menu(
             lib.is_favourite(id),
             lib.user.is_game_pinned(id, lib.snapshot.copies_of(id)),
             lib.playtime_minutes(id),
-            irori_ui::play_status::look(&key, cx),
+            irori_ui::play_status::look(lib.user.status_pick(&key), cx),
             status,
             membership_count(id, cx),
         )

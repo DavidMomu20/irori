@@ -143,7 +143,7 @@ impl LibraryView {
             (
                 lib.playtime_minutes(&id),
                 lib.last_played(&id).map(str::to_string),
-                play_status::look(&key, cx),
+                play_status::look(lib.user.status_pick(&key), cx),
             )
         };
         let selecting = self.selection.is_active();

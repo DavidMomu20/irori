@@ -121,7 +121,7 @@ fn a_deleted_smart_category_picks_nothing_and_is_forgotten() {
         &HashSet::new(),
     );
     assert_eq!(shown.len(), 4);
-    f.forget_missing_smart(&user);
+    f.forget_missing(&user);
     assert!(f.smart_categories.is_empty());
 }
 

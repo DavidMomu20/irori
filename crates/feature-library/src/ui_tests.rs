@@ -4877,7 +4877,7 @@ fn display_popover_unifies_browse_and_focus_and_resets_active_tab(cx: &mut TestA
 
 #[gpui_kit::test]
 fn filters_popover_tabs_and_quick_filters_toggle_criteria(cx: &mut TestAppContext) {
-    let _backend = start(cx);
+    let backend = start(cx);
     let (window, view) = cx
         .update(|cx| {
             gpui_kit::open_window(
@@ -5004,6 +5004,27 @@ fn filters_popover_tabs_and_quick_filters_toggle_criteria(cx: &mut TestAppContex
     }
     settle(cx);
     assert!(cx.read(|cx| view.read(cx).filter(cx).statuses.is_empty()));
+
+    // So is a status the user made, until they delete it.
+    let status: irori_services::play_status::CustomStatus =
+        serde_json::from_str(r#"{"name": "100%", "base": "beaten"}"#).unwrap();
+    let own = backend.userdata.create_custom_status(status, &[]);
+    let pill: &'static str = format!("play-status-{own}").leak();
+    settle(cx);
+    for id in ["play-status-Beaten", pill] {
+        let mut vcx = gpui_kit::VisualTestContext::from_window(window, cx);
+        let bounds = vcx.debug_bounds(id).expect("status chip");
+        vcx.simulate_click(bounds.center(), Default::default());
+        settle(cx);
+    }
+    cx.read(|cx| {
+        let f = view.read(cx).filter(cx);
+        assert!(f.statuses.is_empty());
+        assert!(f.custom_statuses.contains(&own));
+    });
+    backend.userdata.delete_custom_status(&own);
+    settle(cx);
+    cx.read(|cx| assert!(view.read(cx).filter(cx).custom_statuses.is_empty()));
 
     // Global Reset clears BOTH active filters and custom sort/group in one click.
     {

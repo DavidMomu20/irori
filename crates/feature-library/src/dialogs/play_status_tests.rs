@@ -110,7 +110,10 @@ fn making_a_status_needs_a_free_name_and_a_base(cx: &mut TestAppContext) {
         ("100%", Some(PlayStatus::Beaten))
     );
     let look = cx
-        .read(|cx| irori_ui::play_status::look(&game.key(), cx))
+        .read(|cx| {
+            let pick = models(cx).library.read(cx).user.status_pick(&game.key());
+            irori_ui::play_status::look(pick, cx)
+        })
         .expect("a status shows");
     assert_eq!(look.label.as_ref(), "100%");
 

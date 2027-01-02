@@ -9,7 +9,7 @@ use gpui_kit::{
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
 use irori_services::EffectiveStatus;
-use irori_ui::play_status;
+use irori_ui::play_status::{self, StatusLook};
 use irori_ui::style::{ICON_CONTRAST, KeyboardFocusable as _, TEXT_CONTRAST, legible};
 use irori_ui::theme::UiColors;
 
@@ -156,19 +156,21 @@ pub(super) fn filter_chip(
     )
 }
 
-/// Playful semantic pill for a play status: carries its coloured status icon
-/// (`play_status::icon` + `play_status::color`) and highlights with its own
+/// Playful semantic pill for a play status, built-in or made by the user:
+/// carries its coloured status icon and highlights with its own
 /// tone when selected.
 pub(super) fn status_filter_chip(
     id: impl Into<SharedString>,
-    status: EffectiveStatus,
+    look: StatusLook,
     selected: bool,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let is_neutral = matches!(status, EffectiveStatus::Played | EffectiveStatus::NotPlayed);
-    let status_color = play_status::color(status, cx);
+    let status_color = look.color;
+    let is_neutral = [EffectiveStatus::Played, EffectiveStatus::NotPlayed]
+        .into_iter()
+        .any(|status| play_status::color(status, cx) == status_color);
     let tone = if is_neutral {
         theme.primary
     } else {
@@ -190,18 +192,12 @@ pub(super) fn status_filter_chip(
         .min_w_0()
         .overflow_hidden()
         .child(
-            Icon::new(play_status::icon(status))
+            Icon::new(look.icon)
                 .xsmall()
                 .flex_shrink_0()
                 .text_color(icon_color),
         )
-        .child(
-            div()
-                .max_w_full()
-                .min_w_0()
-                .truncate()
-                .child(play_status::label(status)),
-        )
+        .child(div().max_w_full().min_w_0().truncate().child(look.label))
         .on_click(move |_, window, cx| on_click(window, cx))
         .into_any_element()
 }

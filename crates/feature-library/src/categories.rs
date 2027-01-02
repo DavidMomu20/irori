@@ -107,7 +107,12 @@ pub fn smart_from_view(name: &str, view: &ViewFilter) -> (SmartCategory, ViewFil
             collections: view.exo_collections.clone(),
         });
     }
-    if !view.statuses.is_empty() {
+    // Smart categories have no rule for the user's own statuses; the ones
+    // picked with them are their alternatives, as with "Uncategorized".
+    if !view.custom_statuses.is_empty() {
+        rest.custom_statuses = view.custom_statuses.clone();
+        rest.statuses = view.statuses.clone();
+    } else if !view.statuses.is_empty() {
         rules.push(Rule::Status {
             statuses: view.statuses.clone(),
         });

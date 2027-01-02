@@ -83,11 +83,12 @@ impl LibraryView {
                     .or_else(|| lib.user.first_seen.get(key).map(String::as_str))
             })
             .flatten();
-        let backlog_grouped = self
-            .frame
-            .groups
-            .first()
-            .is_some_and(|g| matches!(g.kind, GroupKind::Status(_) | GroupKind::Playtime(_)));
+        let backlog_grouped = self.frame.groups.first().is_some_and(|g| {
+            matches!(
+                g.kind,
+                GroupKind::Status(_) | GroupKind::CustomStatus(_) | GroupKind::Playtime(_)
+            )
+        });
         let (last_played, now) = (lib.last_played(id), crate::format::now());
         let opts = CardMetadataOptions {
             sort: f.sort,

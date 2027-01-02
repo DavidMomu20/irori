@@ -143,6 +143,8 @@ pub const GROUP_ORDER: [EffectiveStatus; 7] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupKind {
     Status(EffectiveStatus),
+    /// A status the user made, by id.
+    CustomStatus(Arc<str>),
     /// Games of this [`mode_section`]; `None` for modes unknown.
     Mode(Option<GameMode>),
     /// Games whose first genre is this one (as the library spells it
@@ -346,7 +348,9 @@ pub fn group_by_mode_in(
 }
 
 /// Reorder `games` into play-status sections (stable, so the chosen order
-/// holds within each) and return the non-empty sections.
+/// holds within each) and return the non-empty sections. The user's own
+/// statuses come by name after the one they count as, or after "Played" when
+/// they count as none.
 pub fn group_by_status(games: &mut [Arc<GameInfo>], user: &UserData) -> Vec<StatusGroup> {
     let rank = |status: EffectiveStatus| {
         GROUP_ORDER
@@ -354,9 +358,30 @@ pub fn group_by_status(games: &mut [Arc<GameInfo>], user: &UserData) -> Vec<Stat
             .position(|s| *s == status)
             .unwrap_or(GROUP_ORDER.len())
     };
-    irori_core::util::sort_by_cached_key(games, |g| rank(user.effective_status(&g.id().key())));
+    let custom: HashMap<&str, (usize, Arc<str>)> = user
+        .custom_statuses_by_name()
+        .into_iter()
+        .enumerate()
+        .map(|(ix, (id, _))| (id, (ix, id.into())))
+        .collect();
+    irori_core::util::sort_by_cached_key(games, |g| {
+        let key = g.id().key();
+        match user.custom_status(&key) {
+            Some((id, status)) => {
+                let base = status.base.map_or(EffectiveStatus::Played, Into::into);
+                (rank(base), custom.get(id).map(|(ix, _)| *ix))
+            }
+            None => (rank(user.effective_status(&key)), None),
+        }
+    });
     sections(games, |g| {
-        GroupKind::Status(user.effective_status(&g.id().key()))
+        let key = g.id().key();
+        user.custom_status(&key)
+            .and_then(|(id, _)| custom.get(id))
+            .map_or_else(
+                || GroupKind::Status(user.effective_status(&key)),
+                |(_, id)| GroupKind::CustomStatus(id.clone()),
+            )
     })
 }
 
@@ -489,6 +514,10 @@ pub struct ViewFilter {
     /// Games in any of these play statuses (as stats count them: a game
     /// without one is played or not played); empty shows every game.
     pub statuses: BTreeSet<EffectiveStatus>,
+    /// Statuses the user made (by id) whose games are shown too, with those
+    /// of `statuses`.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub custom_statuses: BTreeSet<String>,
     /// Only games every board's rating allows at this age (see
     /// `passes_age_ratings`); `None` shows every game.
     pub max_age: Option<u8>,
@@ -592,7 +621,7 @@ impl ViewFilter {
             !self.release_years.is_empty(),
             !self.systems.is_empty(),
             !self.exo_collections.is_empty(),
-            !self.statuses.is_empty(),
+            !self.statuses.is_empty() || !self.custom_statuses.is_empty(),
             self.max_age.is_some(),
             !self.modes.is_empty(),
             self.controller.is_some(),
@@ -835,9 +864,17 @@ impl ViewFilter {
         self.excluded_smart_categories.remove(id);
     }
 
-    /// Drop smart categories `user` no longer has (deleted here or on
-    /// another computer).
-    pub fn forget_missing_smart(&mut self, user: &UserData) {
+    /// Show games in every play status again.
+    pub fn clear_statuses(&mut self) {
+        self.statuses.clear();
+        self.custom_statuses.clear();
+    }
+
+    /// Drop smart categories and custom statuses `user` no longer has
+    /// (deleted here or on another computer).
+    pub fn forget_missing(&mut self, user: &UserData) {
+        self.custom_statuses
+            .retain(|id| user.custom_statuses.contains_key(id));
         self.smart_categories
             .retain(|id| user.smart_categories.contains_key(id));
         self.excluded_smart_categories
@@ -1200,11 +1237,20 @@ pub(crate) fn apply_with_ext(
             sys_ok || exo_ok
         });
     }
-    if !filter.statuses.is_empty() {
+    // A saved view can name a status that was deleted since.
+    let custom_statuses: HashSet<&str> = filter
+        .custom_statuses
+        .iter()
+        .filter(|id| user.custom_statuses.contains_key(*id))
+        .map(String::as_str)
+        .collect();
+    if !filter.statuses.is_empty() || !custom_statuses.is_empty() {
         games.retain(|g| {
-            filter
-                .statuses
-                .contains(&user.effective_status(&g.id().key()))
+            let key = g.id().key();
+            filter.statuses.contains(&user.effective_status(&key))
+                || user
+                    .custom_status(&key)
+                    .is_some_and(|(id, _)| custom_statuses.contains(id))
         });
     }
     if filter.hide_unavailable && !missing.is_empty() {

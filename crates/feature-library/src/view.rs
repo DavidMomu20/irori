@@ -261,11 +261,11 @@ impl LibraryView {
         let nav_focus = gamepad_nav::LibraryNavFocus::new(cx);
         let mut subscriptions = vec![
             cx.observe(&m.library, |this: &mut Self, library, cx| {
-                // A smart category deleted here or on another computer
-                // leaves the filter, and the saved view state, at once.
+                // A smart category or status deleted here or on another
+                // computer leaves the filter, and the saved view state, at once.
                 let user = library.read(cx).user.clone();
                 this.filters
-                    .update(cx, |m, cx| m.update(|f| f.forget_missing_smart(&user), cx));
+                    .update(cx, |m, cx| m.update(|f| f.forget_missing(&user), cx));
                 cx.notify();
             }),
             cx.observe(&m.statuses, |_, _, cx| cx.notify()),
